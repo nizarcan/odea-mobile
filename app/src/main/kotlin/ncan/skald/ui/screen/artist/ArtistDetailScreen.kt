@@ -131,11 +131,14 @@ fun ArtistDetailScreen(
 	val layoutDirection = LocalLayoutDirection.current
 	val artistState by viewModel.artistState.collectAsStateWithLifecycle()
 	val starred by viewModel.starred.collectAsStateWithLifecycle()
-	val downloadStatus by downloadManager.getCollectionDownloadStatus(
+	val artistSongIds = remember(artistState.data?.albums) {
 		artistState.data?.albums.orEmpty().flatMap { album ->
 			album.songs.map { it.id }
 		}
-	).collectAsStateWithLifecycle(DownloadStatus.NOT_DOWNLOADED)
+	}
+	val downloadStatus by remember(downloadManager, artistSongIds) {
+		downloadManager.getCollectionDownloadStatus(artistSongIds)
+	}.collectAsStateWithLifecycle(DownloadStatus.NOT_DOWNLOADED)
 
 	val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
 	val effectSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
@@ -530,10 +533,7 @@ private fun TopSongsList(
 	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
-	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
-		initialValue = emptyList()
-	)
-	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
+	val downloadsMap by downloadManager.downloadsBySongId.collectAsStateWithLifecycle()
 
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
@@ -634,10 +634,7 @@ private fun AppearsOnList(
 	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
-	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
-		initialValue = emptyList()
-	)
-	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
+	val downloadsMap by downloadManager.downloadsBySongId.collectAsStateWithLifecycle()
 
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()

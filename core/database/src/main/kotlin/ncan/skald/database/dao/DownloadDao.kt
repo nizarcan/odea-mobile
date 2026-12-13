@@ -25,6 +25,9 @@ interface DownloadDao {
 	@Query("SELECT * FROM DownloadEntity WHERE songId = :songId")
 	suspend fun getDownloadById(songId: String): DownloadEntity?
 
+	@Query("SELECT * FROM DownloadEntity WHERE songId IN (:songIds)")
+	suspend fun getDownloadsByIds(songIds: Collection<String>): List<DownloadEntity>
+
 	@Query("SELECT * FROM DownloadEntity")
 	fun getAllDownloads(): Flow<List<DownloadEntity>>
 
@@ -40,6 +43,9 @@ interface DownloadDao {
 	@Query("DELETE FROM DownloadEntity WHERE songId = :songId")
 	suspend fun deleteDownload(songId: String)
 
+	@Query("DELETE FROM DownloadEntity WHERE songId IN (:songIds)")
+	suspend fun deleteDownloads(songIds: Collection<String>)
+
 	@Query("DELETE FROM DownloadEntity WHERE status = :status")
 	suspend fun deleteDownloadsByStatus(status: DownloadStatus)
 
@@ -51,6 +57,9 @@ interface DownloadDao {
 
 	@Query("SELECT * FROM DownloadEntity WHERE status = 'DOWNLOADED' AND filePath IS NOT NULL")
 	fun getDownloadedEntitiesFlow(): Flow<List<DownloadEntity>>
+
+	@Query("SELECT COALESCE(SUM(fileSize), 0) FROM DownloadEntity WHERE status = 'DOWNLOADED'")
+	fun getTotalDownloadedSizeFlow(): Flow<Long>
 
 	@Query("SELECT filePath FROM DownloadEntity WHERE status = 'DOWNLOADED' AND filePath IS NOT NULL")
 	fun getDownloadedFilePathsFlow(): Flow<List<String>>

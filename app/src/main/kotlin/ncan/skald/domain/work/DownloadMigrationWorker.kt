@@ -9,6 +9,7 @@ package ncan.skald.domain.work
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -60,29 +61,48 @@ class DownloadMigrationWorker(
 
 		return try {
 			setForeground(createForegroundInfo(0, downloads.size))
+			var lastForegroundUpdateMs = SystemClock.elapsedRealtime()
 
+			val songsById = songRepository
+				.getSongsByIds(downloads.map { it.songId })
+				.associateBy { it.id }
+
+			val pendingInserts = mutableListOf<DownloadEntity>()
+			val pendingDeletes = mutableListOf<String>()
 			var completed = 0
+
+			suspend fun flushDb() {
+				if (pendingDeletes.isNotEmpty()) {
+					downloadDao.deleteDownloads(pendingDeletes)
+					pendingDeletes.clear()
+				}
+				if (pendingInserts.isNotEmpty()) {
+					downloadDao.insertDownloads(pendingInserts)
+					pendingInserts.clear()
+				}
+			}
 
 			downloads.forEach { download ->
 				val sourcePath = download.filePath ?: return@forEach
-				val song = songRepository.getSongById(download.songId) ?: return@forEach
+				val song = songsById[download.songId] ?: return@forEach
 
 				val targetPath = storageManager.getDownloadPath(song.id, song.albumId)
+				var mutated = false
 				if (sourcePath != targetPath) {
 					if (!File(sourcePath).exists()) {
-						downloadDao.deleteDownload(download.songId)
+						pendingDeletes += download.songId
+						mutated = true
 					} else if (storageManager.moveFile(sourcePath, targetPath)) {
-						downloadDao.insertDownload(
-							DownloadEntity(
-								songId = download.songId,
-								status = DownloadStatus.DOWNLOADED,
-								progress = 1f,
-								filePath = targetPath,
-								fileSize = download.fileSize,
-								isOriginal = download.isOriginal,
-								mimeType = download.mimeType
-							)
+						pendingInserts += DownloadEntity(
+							songId = download.songId,
+							status = DownloadStatus.DOWNLOADED,
+							progress = 1f,
+							filePath = targetPath,
+							fileSize = download.fileSize,
+							isOriginal = download.isOriginal,
+							mimeType = download.mimeType
 						)
+						mutated = true
 					} else {
 						Logger.e(
 							"DownloadMigrationWorker",
@@ -91,10 +111,20 @@ class DownloadMigrationWorker(
 					}
 				}
 
+				if (pendingInserts.size + pendingDeletes.size >= DB_BATCH_SIZE) {
+					flushDb()
+				}
+
 				completed++
-				updateForeground(completed, downloads.size)
+				val now = SystemClock.elapsedRealtime()
+				val isLast = completed == downloads.size
+				if (isLast || (mutated && now - lastForegroundUpdateMs >= FOREGROUND_UPDATE_INTERVAL_MS)) {
+					lastForegroundUpdateMs = now
+					updateForeground(completed, downloads.size)
+				}
 			}
 
+			flushDb()
 			notificationManager.cancelNotification(NotificationIds.DOWNLOAD_MIGRATION)
 			Result.success()
 		} catch (e: CancellationException) {
@@ -149,5 +179,10 @@ class DownloadMigrationWorker(
 	override suspend fun getForegroundInfo(): ForegroundInfo {
 		val total = downloadDao.countDownloadsByStatus(DownloadStatus.DOWNLOADED)
 		return createForegroundInfo(0, total)
+	}
+
+	private companion object {
+		const val DB_BATCH_SIZE = 50
+		const val FOREGROUND_UPDATE_INTERVAL_MS = 500L
 	}
 }

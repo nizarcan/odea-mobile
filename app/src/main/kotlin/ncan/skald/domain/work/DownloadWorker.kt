@@ -9,6 +9,7 @@ package ncan.skald.domain.work
 import android.content.Context
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -29,6 +30,7 @@ import ncan.skald.domain.download.DownloadCancelledException
 import ncan.skald.domain.download.DownloadProcessor
 import ncan.skald.domain.manager.runtime.NotificationIds
 import ncan.skald.domain.manager.runtime.NotificationManager
+import ncan.skald.domain.manager.session.DownloadManager
 import ncan.skald.util.Logger
 
 class DownloadWorker(
@@ -39,8 +41,12 @@ class DownloadWorker(
 ) : CoroutineWorker(context, params) {
 	private val concurrency = 4
 	private val progressMutex = Mutex()
+	private var lastForegroundUpdateMs = 0L
 
 	private val downloadDao: DownloadDao
+		get() = sessions.current.value.scope.get()
+
+	private val downloadManager: DownloadManager
 		get() = sessions.current.value.scope.get()
 
 	override suspend fun doWork(): Result {
@@ -103,6 +109,7 @@ class DownloadWorker(
 		val total = queued.size
 		var completed = 0
 		var failed = 0
+		lastForegroundUpdateMs = SystemClock.elapsedRealtime()
 
 		setForeground(createForegroundInfo(0, total))
 
@@ -115,7 +122,9 @@ class DownloadWorker(
 				launch {
 					for ((songId) in queue) {
 						try {
-							downloadProcessor.download(songId)
+							downloadProcessor.download(songId) { progress ->
+								downloadManager.updateActiveProgress(songId, progress)
+							}
 
 							progressMutex.withLock {
 								completed++
@@ -153,6 +162,8 @@ class DownloadWorker(
 								if (markedFailed) failed++
 								updateForeground(completed, total)
 							}
+						} finally {
+							downloadManager.clearActiveProgress(songId)
 						}
 					}
 				}
@@ -167,6 +178,12 @@ class DownloadWorker(
 	private suspend fun updateForeground(completed: Int, total: Int) {
 		if (total <= 0) return
 
+		val now = SystemClock.elapsedRealtime()
+		if (completed < total && now - lastForegroundUpdateMs < FOREGROUND_UPDATE_INTERVAL_MS) {
+			return
+		}
+		lastForegroundUpdateMs = now
+
 		val progress = completed.toFloat() / total.toFloat()
 
 		setProgress(
@@ -177,6 +194,10 @@ class DownloadWorker(
 			)
 		)
 		setForeground(createForegroundInfo(completed, total))
+	}
+
+	private companion object {
+		const val FOREGROUND_UPDATE_INTERVAL_MS = 500L
 	}
 
 	private fun createForegroundInfo(completed: Int, total: Int): ForegroundInfo {

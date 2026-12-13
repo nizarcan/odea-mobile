@@ -51,29 +51,36 @@ class DownloadProcessor(
 	accountPreferences: AccountPreferences,
 	dnsResolver: SkaldDnsResolver
 ) : AutoCloseable {
-	private val client = createHttpClientWithPreferences(accountPreferences, dnsResolver).apply {
-		config {
-			HttpResponseValidator {
-				validateResponse { response ->
-					when (response.status.value) {
-						in 400..499 -> throw ClientRequestException(
-							response,
-							cachedResponseText = response.bodyAsText()
-						)
+	private val client = createHttpClientWithPreferences(accountPreferences, dnsResolver).config {
+		HttpResponseValidator {
+			validateResponse { response ->
+				when (response.status.value) {
+					in 400..499 -> throw ClientRequestException(
+						response,
+						cachedResponseText = response.bodyAsText()
+					)
 
-						in 500..599 -> throw ServerResponseException(
-							response,
-							cachedResponseText = response.bodyAsText()
-						)
-					}
+					in 500..599 -> throw ServerResponseException(
+						response,
+						cachedResponseText = response.bodyAsText()
+					)
+				}
 
-					val contentType = response.headers["content-type"]
+				val contentType = response.headers["content-type"]
+				if (isErrorPayloadContentType(contentType)) {
 					sessionManager.api
 						.parseResponseError(contentType, response.bodyAsText())
 						?.let { throw it }
 				}
 			}
 		}
+	}
+
+	private fun isErrorPayloadContentType(contentType: String?): Boolean {
+		val normalized = contentType?.lowercase() ?: return false
+		return normalized.contains("json") ||
+			normalized.contains("xml") ||
+			normalized.startsWith("text/")
 	}
 
 	suspend fun download(songId: String, onProgress: (suspend (Float) -> Unit)? = null) {
@@ -131,8 +138,7 @@ class DownloadProcessor(
 		if (albumId == null) return
 
 		try {
-			val albumWithSongs = albumDao.getAlbumById(albumId)
-			val albumCoverId = albumWithSongs?.album?.coverArtId
+			val albumCoverId = albumDao.getAlbumEntityById(albumId)?.coverArtId
 
 			if (albumCoverId != null) {
 				Logger.i(
@@ -152,6 +158,7 @@ class DownloadProcessor(
 	}
 
 	private suspend fun cacheLyrics(songId: String) {
+		if (sessionManager.progress != null) return
 		Logger.i("DownloadProcessor", "caching lyrics for $songId")
 		try {
 			val lyricsResult = lyricsRepository.fetchLyrics(songId)
@@ -176,7 +183,8 @@ class DownloadProcessor(
 		song: DomainSong,
 		onProgress: (suspend (Float) -> Unit)?
 	) {
-		var lastProgress = 0f
+		var lastProgress = -1f
+		var lastCheckAtMs = 0L
 
 		val bitrate = if (preferenceManager.isAdvancedDownloadTranscodingActive) {
 			preferenceManager.customDownloadMaxBitrate
@@ -211,19 +219,18 @@ class DownloadProcessor(
 			method = HttpMethod.Get
 			onDownload { bytesSentTotal, contentLength ->
 				val progress = contentLength
-					?.let { (bytesSentTotal.toDouble() / it).toFloat() }
-					?: Float.MAX_VALUE
+					?.takeIf { it > 0L }
+					?.let { (bytesSentTotal.toDouble() / it).toFloat().coerceIn(0f, 1f) }
+					?: 0f
 
-				if (progress - lastProgress >= 0.01f || progress == 1f) {
+				val nowMs = android.os.SystemClock.elapsedRealtime()
+				val progressMoved = progress - lastProgress >= 0.02f || progress == 1f
+				val intervalElapsed = nowMs - lastCheckAtMs >= PROGRESS_CHECK_INTERVAL_MS
+
+				if (progressMoved && intervalElapsed || progress == 1f) {
 					lastProgress = progress
+					lastCheckAtMs = nowMs
 					requireQueued(song.id)
-					Logger.i("DownloadProcessor", "downloading ${song.id} $progress")
-
-					downloadDao.updateProgress(
-						song.id,
-						DownloadStatus.DOWNLOADING,
-						progress
-					)
 					onProgress?.invoke(progress)
 				}
 			}
@@ -263,5 +270,9 @@ class DownloadProcessor(
 
 	override fun close() {
 		runCatching { client.close() }
+	}
+
+	private companion object {
+		const val PROGRESS_CHECK_INTERVAL_MS = 250L
 	}
 }

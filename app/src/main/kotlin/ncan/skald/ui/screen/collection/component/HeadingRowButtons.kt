@@ -22,9 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -60,9 +61,10 @@ fun CollectionDetailScreenHeadingRowButtons(
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 	val scope = rememberCoroutineScope()
 
-	val downloadStatus by downloadManager
-		.getCollectionDownloadStatus(collection.songs.map { it.id })
-		.collectAsState(initial = DownloadStatus.NOT_DOWNLOADED)
+	val songIds = remember(collection.songs) { collection.songs.map { it.id } }
+	val downloadStatus by remember(downloadManager, songIds) {
+		downloadManager.getCollectionDownloadStatus(songIds)
+	}.collectAsStateWithLifecycle(initialValue = DownloadStatus.NOT_DOWNLOADED)
 
 	Row(
 		modifier = Modifier.padding(horizontal = 31.dp, vertical = 10.dp),

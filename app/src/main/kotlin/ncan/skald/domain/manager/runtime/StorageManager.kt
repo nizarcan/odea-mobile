@@ -19,6 +19,7 @@ import ncan.skald.domain.accounts.AccountSession
 import ncan.skald.domain.model.settings.DownloadStorage
 import ncan.skald.preferences.PreferenceManager
 import ncan.skald.util.xxHash32
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -171,7 +172,9 @@ class StorageManager(
 		val temp = File("$targetPath.part")
 		return try {
 			source.inputStream().use { input ->
-				temp.outputStream().use { output -> input.copyTo(output) }
+				BufferedOutputStream(temp.outputStream(), MOVE_BUFFER_BYTES).use { output ->
+					input.copyTo(output, bufferSize = MOVE_BUFFER_BYTES)
+				}
 			}
 
 			if (target.exists()) target.delete()
@@ -197,14 +200,19 @@ class StorageManager(
 		return deleteFile(getTempDownloadPath(path))
 	}
 
-	fun deleteSongFiles(songId: String) {
-		allDownloadDirs().forEach { dir ->
-			if (!dir.exists()) return@forEach
+	fun deleteSongFiles(songId: String, albumId: String? = null) {
+		val hash = generatePathHash(albumId ?: songId, songId)
+		val prefix = "${hash.fileName}."
+		allDownloadDirs().forEach { baseDir ->
+			val targetDir = File(
+				File(baseDir, hash.parentDirectory.first),
+				hash.parentDirectory.second
+			)
+			if (!targetDir.isDirectory) return@forEach
 
-			dir.walkTopDown()
-				.filter { it.isFile && it.name.startsWith("$songId.") }
-				.toList()
-				.forEach { it.delete() }
+			targetDir.listFiles()
+				?.filter { it.isFile && it.name.startsWith(prefix) }
+				?.forEach { it.delete() }
 		}
 	}
 
@@ -229,7 +237,7 @@ class StorageManager(
 
 	suspend fun saveFile(path: String, channel: ByteReadChannel) {
 		withContext(dispatcher) {
-			FileOutputStream(path).use { outputStream ->
+			BufferedOutputStream(FileOutputStream(path), SAVE_BUFFER_BYTES).use { outputStream ->
 				channel.copyTo(outputStream)
 			}
 		}
@@ -259,5 +267,10 @@ class StorageManager(
 	fun getCurrentFreeSpace(): Long {
 		val fileStats = StatFs(currentDownloadDir().absolutePath)
 		return fileStats.freeBytes
+	}
+
+	private companion object {
+		const val SAVE_BUFFER_BYTES = 64 * 1024
+		const val MOVE_BUFFER_BYTES = 256 * 1024
 	}
 }

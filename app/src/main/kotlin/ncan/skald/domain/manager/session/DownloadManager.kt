@@ -16,6 +16,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
 import androidx.work.workDataOf
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,12 +25,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ncan.skald.database.dao.DownloadDao
 import ncan.skald.domain.accounts.AccountSession
@@ -61,11 +67,40 @@ class DownloadManager(
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val workManager = WorkManager.getInstance(context)
 
-	val allDownloads = downloadDao.getAllDownloads().map { it.toImmutableList() }
-	val downloadCount = downloadDao.getDownloadsCount()
-	val downloadSize = downloadDao.getDownloadedFilePathsFlow().map { paths ->
-		paths.sumOf { storageManager.getFileSize(it) }
-	}.flowOn(Dispatchers.IO)
+	private val activeProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+	val downloadsBySongId: StateFlow<Map<String, DownloadEntity>> = combine(
+		downloadDao.getAllDownloads().distinctUntilChanged(),
+		activeProgress
+	) { downloads, progressMap ->
+		buildMap(downloads.size) {
+			for (entity in downloads) {
+				val liveProgress = if (entity.status == DownloadStatus.DOWNLOADING) {
+					progressMap[entity.songId]
+				} else {
+					null
+				}
+				put(
+					entity.songId,
+					if (liveProgress != null && liveProgress != entity.progress) {
+						entity.copy(progress = liveProgress)
+					} else {
+						entity
+					}
+				)
+			}
+		}
+	}
+		.flowOn(Dispatchers.Default)
+		.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+	val allDownloads: StateFlow<ImmutableList<DownloadEntity>> = downloadsBySongId
+		.map { it.values.toImmutableList() }
+		.flowOn(Dispatchers.Default)
+		.stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
+
+	val downloadCount = downloadDao.getDownloadsCount().distinctUntilChanged()
+	val downloadSize = downloadDao.getTotalDownloadedSizeFlow().distinctUntilChanged()
 
 	val downloadedSongs: StateFlow<Map<String, String>>
 		field = MutableStateFlow(emptyMap())
@@ -78,10 +113,12 @@ class DownloadManager(
 
 	init {
 		scope.launch {
-			downloadDao.getDownloadedEntitiesFlow().collectLatest { downloads ->
-				downloadedSongs.value = downloads
-					.associate { it.songId to it.filePath!! }
-			}
+			downloadDao.getDownloadedEntitiesFlow()
+				.distinctUntilChanged()
+				.collectLatest { downloads ->
+					downloadedSongs.value = downloads
+						.associate { it.songId to it.filePath!! }
+				}
 		}
 
 		scope.launch {
@@ -118,8 +155,20 @@ class DownloadManager(
 		scope.cancel()
 	}
 
+	fun updateActiveProgress(songId: String, progress: Float) {
+		activeProgress.update { current ->
+			if (current[songId] == progress) current else current + (songId to progress)
+		}
+	}
+
+	fun clearActiveProgress(songId: String) {
+		activeProgress.update { current ->
+			if (songId in current) current - songId else current
+		}
+	}
+
 	suspend fun getDownloadedFilePath(songId: String): String? {
-		return downloadDao.getDownloadById(songId)?.filePath
+		return downloadedSongs.value[songId] ?: downloadDao.getDownloadById(songId)?.filePath
 	}
 
 	fun getCoverArtFile(coverArtId: String): File? {
@@ -167,17 +216,22 @@ class DownloadManager(
 	private suspend fun enqueueSongs(songIds: List<String>): Int {
 		if (songIds.isEmpty()) return 0
 
-		val existing = downloadDao.getActiveOrCompletedDownloadIds(songIds).toSet()
+		val distinctIds = songIds.distinct()
+		val existing = distinctIds
+			.chunked(SQL_CHUNK_SIZE)
+			.flatMapTo(HashSet()) { chunk ->
+				downloadDao.getActiveOrCompletedDownloadIds(chunk)
+			}
 
-		val newIds = songIds
-			.distinct()
-			.filter { it !in existing }
+		val newIds = distinctIds.filter { it !in existing }
 
 		if (newIds.isEmpty()) return 0
 
-		downloadDao.insertDownloads(
-			newIds.map { DownloadEntity(it, DownloadStatus.DOWNLOADING, 0f) }
-		)
+		newIds.chunked(SQL_CHUNK_SIZE).forEach { chunk ->
+			downloadDao.insertDownloads(
+				chunk.map { DownloadEntity(it, DownloadStatus.DOWNLOADING, 0f) }
+			)
+		}
 
 		enqueueWorker()
 		return newIds.size
@@ -220,81 +274,122 @@ class DownloadManager(
 
 	private suspend fun cancelActiveDownloadsInternal() {
 		workManager.cancelUniqueWork(WorkNames.DOWNLOAD_QUEUE).await()
+		activeProgress.value = emptyMap()
 		downloadDao.deleteDownloadsByStatus(DownloadStatus.DOWNLOADING)
 		storageManager.clearTempDownloads()
 		notificationManager.cancelNotification(NotificationIds.DOWNLOAD_LIBRARY)
 	}
 
 	fun cancelDownload(songId: String) {
-		scope.launch {
-			val existing = downloadDao.getDownloadById(songId) ?: return@launch
-
-			when (existing.status) {
-				DownloadStatus.DOWNLOADING -> downloadDao.deleteDownload(songId)
-
-				DownloadStatus.FAILED -> {
-					downloadDao.deleteDownload(songId)
-					storageManager.deleteSongFiles(songId)
-				}
-
-				else -> Unit
-			}
-		}
+		cancelCollectionDownload(listOf(songId))
 	}
 
 	fun cancelCollectionDownload(songIds: Collection<String>) {
-		songIds.forEach { songId ->
-			cancelDownload(songId)
+		val ids = songIds.distinct()
+		if (ids.isEmpty()) return
+
+		scope.launch {
+			val existing = ids.chunked(SQL_CHUNK_SIZE).flatMap { downloadDao.getDownloadsByIds(it) }
+			val toDelete = mutableListOf<String>()
+			val failedIds = mutableListOf<String>()
+
+			for (download in existing) {
+				when (download.status) {
+					DownloadStatus.DOWNLOADING -> toDelete += download.songId
+					DownloadStatus.FAILED -> {
+						toDelete += download.songId
+						failedIds += download.songId
+					}
+					else -> Unit
+				}
+			}
+
+			if (toDelete.isEmpty()) return@launch
+
+			activeProgress.update { current -> current - toDelete.toSet() }
+			toDelete.chunked(SQL_CHUNK_SIZE).forEach { chunk ->
+				downloadDao.deleteDownloads(chunk)
+			}
+
+			if (failedIds.isNotEmpty()) {
+				val songsById = failedIds.chunked(SQL_CHUNK_SIZE)
+					.flatMap { songDao.getSongsByIds(it) }
+					.associateBy { it.songId }
+				failedIds.forEach { id ->
+					storageManager.deleteSongFiles(id, songsById[id]?.belongsToAlbumId)
+				}
+			}
 		}
 	}
 
 	fun deleteDownload(songId: String) {
-		scope.launch {
-			val existing = downloadDao.getDownloadById(songId)
-			val coverArtId = songDao.getSongById(songId)?.coverArtId
-			downloadDao.deleteDownload(songId)
-
-			val filePath = existing?.filePath
-			if (filePath != null) {
-				storageManager.deleteFile(filePath)
-				storageManager.deleteTempFile(filePath)
-			} else {
-				storageManager.deleteSongFiles(songId)
-			}
-
-			if (existing != null && coverArtId != null &&
-				downloadDao.countDownloadedSongsWithCoverArt(coverArtId) == 0
-			) {
-				storageManager.deleteCoverArt(coverArtId)
-			}
-		}
+		deleteDownloadedCollection(listOf(songId))
 	}
 
 	fun deleteDownloadedCollection(songIds: Collection<String>) {
-		songIds.forEach { songId ->
-			deleteDownload(songId)
+		val ids = songIds.distinct()
+		if (ids.isEmpty()) return
+
+		scope.launch {
+			val existingById = ids.chunked(SQL_CHUNK_SIZE)
+				.flatMap { downloadDao.getDownloadsByIds(it) }
+				.associateBy { it.songId }
+			val songsById = ids.chunked(SQL_CHUNK_SIZE)
+				.flatMap { songDao.getSongsByIds(it) }
+				.associateBy { it.songId }
+
+			activeProgress.update { current -> current - ids.toSet() }
+			ids.chunked(SQL_CHUNK_SIZE).forEach { chunk ->
+				downloadDao.deleteDownloads(chunk)
+			}
+
+			val candidateCoverArtIds = mutableSetOf<String>()
+			for (id in ids) {
+				val existing = existingById[id]
+				val song = songsById[id]
+				val filePath = existing?.filePath
+				if (filePath != null) {
+					storageManager.deleteFile(filePath)
+					storageManager.deleteTempFile(filePath)
+				} else {
+					storageManager.deleteSongFiles(id, song?.belongsToAlbumId)
+				}
+				if (existing != null) {
+					song?.coverArtId?.let(candidateCoverArtIds::add)
+				}
+			}
+
+			for (coverArtId in candidateCoverArtIds) {
+				if (downloadDao.countDownloadedSongsWithCoverArt(coverArtId) == 0) {
+					storageManager.deleteCoverArt(coverArtId)
+				}
+			}
 		}
 	}
 
 	fun getCollectionDownloadStatus(songIds: List<String>): Flow<DownloadStatus> {
 		if (songIds.isEmpty()) return flowOf(DownloadStatus.NOT_DOWNLOADED)
-		return downloadDao.getDownloadsForSongsFlow(songIds).map { collectionDownloads ->
+		return downloadsBySongId.map { downloadsMap ->
+			var downloadedCount = 0
+			var hasDownloading = false
+			var hasFailed = false
+
+			for (id in songIds) {
+				when (downloadsMap[id]?.status) {
+					DownloadStatus.DOWNLOADING -> hasDownloading = true
+					DownloadStatus.FAILED -> hasFailed = true
+					DownloadStatus.DOWNLOADED -> downloadedCount++
+					else -> Unit
+				}
+			}
+
 			when {
-				collectionDownloads.isEmpty() -> DownloadStatus.NOT_DOWNLOADED
-				collectionDownloads.any {
-					it.status == DownloadStatus.DOWNLOADING
-				} -> DownloadStatus.DOWNLOADING
-
-				collectionDownloads.any { it.status == DownloadStatus.FAILED } ->
-					DownloadStatus.FAILED
-
-				(collectionDownloads.size == songIds.size &&
-					collectionDownloads.all { it.status == DownloadStatus.DOWNLOADED })
-					-> DownloadStatus.DOWNLOADED
-
+				hasDownloading -> DownloadStatus.DOWNLOADING
+				hasFailed -> DownloadStatus.FAILED
+				downloadedCount == songIds.size -> DownloadStatus.DOWNLOADED
 				else -> DownloadStatus.NOT_DOWNLOADED
 			}
-		}
+		}.distinctUntilChanged()
 	}
 
 	fun clearAllDownloads() {
@@ -330,5 +425,9 @@ class DownloadManager(
 
 			Logger.i("DownloadManager", "started download migration to $target")
 		}
+	}
+
+	private companion object {
+		const val SQL_CHUNK_SIZE = 500
 	}
 }

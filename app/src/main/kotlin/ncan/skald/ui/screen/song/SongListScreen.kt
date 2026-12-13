@@ -87,9 +87,7 @@ fun SongListScreen(
 	val selectedSorting by viewModel.selectedSorting.collectAsStateWithLifecycle()
 	val selectedReversed by viewModel.selectedReversed.collectAsStateWithLifecycle()
 	val selectedFilters by viewModel.selectedFilters.collectAsStateWithLifecycle()
-	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
-		initialValue = emptyList()
-	)
+	val downloadsMap by downloadManager.downloadsBySongId.collectAsStateWithLifecycle()
 
 	var shareId by remember { mutableStateOf<String?>(null) }
 	var songToQueue by remember { mutableStateOf<DomainSong?>(null) }
@@ -117,8 +115,6 @@ fun SongListScreen(
 			}
 		}
 	}
-
-	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 
 	Scaffold(
 		topBar = {

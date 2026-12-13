@@ -133,8 +133,7 @@ fun CollectionDetailScreen(
 
 	val otherAlbums by viewModel.otherAlbums.collectAsStateWithLifecycle()
 	val downloadManager = koinInject<DownloadManager>()
-	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(emptyList())
-	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
+	val downloadsMap by downloadManager.downloadsBySongId.collectAsStateWithLifecycle()
 	val backStack = LocalNavStack.current
 
 	val titleAlpha by remember {
