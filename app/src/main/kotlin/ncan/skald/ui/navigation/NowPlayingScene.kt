@@ -21,6 +21,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,13 +67,17 @@ class NowPlayingScene<T : Any>(
 		val screenCornerRadius = rememberScreenCornerRadius()
 
 		// TODO: see if there's a way to do this w out private api
-		@Suppress("INVISIBLE_REFERENCE")
-		val expandProgress = sheetState.anchoredDraggableState.progress(
-			from = SheetValue.Hidden,
-			to = SheetValue.Expanded
-		)
-		val shape = remember(expandProgress, screenCornerRadius) {
-			if (expandProgress == 1f) {
+		val isFullyExpanded by remember(sheetState) {
+			derivedStateOf {
+				@Suppress("INVISIBLE_REFERENCE")
+				sheetState.anchoredDraggableState.progress(
+					from = SheetValue.Hidden,
+					to = SheetValue.Expanded
+				) == 1f
+			}
+		}
+		val shape = remember(isFullyExpanded, screenCornerRadius) {
+			if (isFullyExpanded) {
 				RectangleShape
 			} else {
 				RoundedCornerShape(

@@ -23,7 +23,9 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -74,13 +76,21 @@ fun RootBottomBar(
 
 	val backStack = LocalNavStack.current
 
+	val surfaceColor = MaterialTheme.colorScheme.surface
+	val shadowBrush = remember(surfaceColor) {
+		Brush.easedVerticalGradient(color = surfaceColor)
+	}
+
 	Column(
 		modifier = modifier.then(
-			if (detached)
-				Modifier.background(
-					Brush.easedVerticalGradient(color = MaterialTheme.colorScheme.surface.copy(alpha = shadowFadeProgress))
-				)
-			else Modifier
+			if (detached) {
+				Modifier.drawBehind {
+					val alpha = shadowFadeProgress.coerceIn(0f, 1f)
+					if (alpha > 0f) {
+						drawRect(brush = shadowBrush, alpha = alpha)
+					}
+				}
+			} else Modifier
 		)
 	) {
 		AnimatedVisibility(

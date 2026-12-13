@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+private val SHIMMER_COLORS = listOf(
+	Color.LightGray.copy(alpha = 0.1f),
+	Color.LightGray.copy(alpha = 0.2f),
+	Color.LightGray.copy(alpha = 0.1f),
+)
 
 @Composable
 fun Modifier.shimmerLoading(
@@ -49,11 +56,7 @@ fun Modifier.shimmerLoading(
 	return drawBehind {
 		drawRect(
 			brush = Brush.linearGradient(
-				colors = listOf(
-					Color.LightGray.copy(alpha = 0.1f),
-					Color.LightGray.copy(alpha = 0.2f),
-					Color.LightGray.copy(alpha = 0.1f),
-				),
+				colors = SHIMMER_COLORS,
 				start = Offset(x = translateAnimation, y = translateAnimation),
 				end = Offset(x = translateAnimation + 200f, y = translateAnimation + 200f),
 			)
@@ -71,15 +74,18 @@ fun Modifier.fakeShadow(
 	shape: Shape = RoundedCornerShape(cornerRadius)
 ): Modifier {
 	if (elevation <= 0.dp) return this
-	return drawBehind {
+	return drawWithCache {
+		val outline = shape.createOutline(size, layoutDirection, this)
 		val dy = elevation.toPx() * 0.5f
-		val alpha = (0.10f + elevation.value * 0.008f).coerceAtMost(0.20f)
-		rotate(rotationZ, pivot = center) {
-			translate(top = dy) {
-				drawOutline(
-					outline = shape.createOutline(size, layoutDirection, this),
-					color = Color.Black.copy(alpha = alpha)
-				)
+		val shadowColor = Color.Black.copy(alpha = (0.10f + elevation.value * 0.008f).coerceAtMost(0.20f))
+		onDrawBehind {
+			rotate(rotationZ, pivot = center) {
+				translate(top = dy) {
+					drawOutline(
+						outline = outline,
+						color = shadowColor
+					)
+				}
 			}
 		}
 	}

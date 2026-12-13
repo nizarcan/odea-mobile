@@ -6,28 +6,13 @@
 
 package ncan.skald.ui.component.common
 
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,12 +20,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
-import ncan.skald.preferences.PreferenceManager
 import ncan.skald.domain.model.settings.MarqueeSpeed
-import kotlin.time.Duration.Companion.seconds
+import ncan.skald.preferences.PreferenceManager
+
+private fun MarqueeSpeed.toVelocityDp(): Dp = when (this) {
+	MarqueeSpeed.Disabled -> 0.dp
+	MarqueeSpeed.Slow -> 20.dp
+	MarqueeSpeed.Medium -> 32.dp
+	MarqueeSpeed.Fast -> 64.dp
+}
 
 @Composable
 fun MarqueeText(
@@ -49,12 +38,28 @@ fun MarqueeText(
 	modifier: Modifier = Modifier
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
-	if (preferenceManager.marqueeSpeed != MarqueeSpeed.Disabled) {
-		Marquee(modifier) {
-			Text(text, maxLines = 1, style = style)
-		}
+	val speed = preferenceManager.marqueeSpeed
+	if (speed != MarqueeSpeed.Disabled) {
+		Text(
+			text = text,
+			maxLines = 1,
+			style = style,
+			modifier = modifier.basicMarquee(
+				iterations = Int.MAX_VALUE,
+				initialDelayMillis = 3000,
+				repeatDelayMillis = 1500,
+				spacing = MarqueeSpacing(24.dp),
+				velocity = speed.toVelocityDp()
+			)
+		)
 	} else {
-		Text(text, maxLines = 1, style = style, overflow = TextOverflow.Ellipsis)
+		Text(
+			text = text,
+			maxLines = 1,
+			style = style,
+			overflow = TextOverflow.Ellipsis,
+			modifier = modifier
+		)
 	}
 }
 
@@ -66,112 +71,29 @@ fun MarqueeText(
 	modifier: Modifier = Modifier
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
-	if (preferenceManager.marqueeSpeed != MarqueeSpeed.Disabled) {
-		Marquee(modifier) {
-			Text(text, maxLines = 1, style = style, inlineContent = inlineContent)
-		}
+	val speed = preferenceManager.marqueeSpeed
+	if (speed != MarqueeSpeed.Disabled) {
+		Text(
+			text = text,
+			maxLines = 1,
+			style = style,
+			inlineContent = inlineContent,
+			modifier = modifier.basicMarquee(
+				iterations = Int.MAX_VALUE,
+				initialDelayMillis = 3000,
+				repeatDelayMillis = 1500,
+				spacing = MarqueeSpacing(24.dp),
+				velocity = speed.toVelocityDp()
+			)
+		)
 	} else {
 		Text(
-			text,
+			text = text,
 			maxLines = 1,
 			style = style,
 			overflow = TextOverflow.Ellipsis,
-			inlineContent = inlineContent
+			inlineContent = inlineContent,
+			modifier = modifier
 		)
 	}
-}
-
-@Composable
-private fun Marquee(
-	modifier: Modifier = Modifier,
-	edgeWidth: Dp = 16.dp,
-	content: @Composable () -> Unit
-) {
-	val preferenceManager = koinInject<PreferenceManager>()
-	val scrollState = rememberScrollState()
-	val edgeWidthPx = with(LocalDensity.current) { edgeWidth.toPx() }
-
-	LaunchedEffect(Unit) {
-		snapshotFlow {
-			scrollState.maxValue != 0
-		}.collectLatest { shouldScroll ->
-			if (shouldScroll) {
-				while (true) {
-					delay(3.seconds)
-
-					scrollState.animateScrollTo(
-						value = scrollState.maxValue,
-						animationSpec = tween(preferenceManager.marqueeSpeed.value)
-					)
-
-					delay(1.seconds)
-
-					scrollState.animateScrollTo(
-						value = 0,
-						animationSpec = tween(preferenceManager.marqueeSpeed.value)
-					)
-				}
-			}
-		}
-	}
-
-	Box(
-		modifier = modifier
-			.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-			.drawWithContent {
-				drawContent()
-
-				val startFadeAlpha = (scrollState.value / edgeWidthPx).coerceIn(0f, 1f)
-				val endFadeAlpha =
-					((scrollState.maxValue - scrollState.value) / edgeWidthPx).coerceIn(0f, 1f)
-
-				if (startFadeAlpha > 0f) {
-					drawFadingEdge(
-						isStart = true,
-						width = edgeWidthPx,
-						alpha = startFadeAlpha
-					)
-				}
-
-				if (endFadeAlpha > 0f) {
-					drawFadingEdge(
-						isStart = false,
-						width = edgeWidthPx,
-						alpha = endFadeAlpha
-					)
-				}
-			}
-	) {
-		Row(
-			modifier = Modifier.horizontalScroll(scrollState, false)
-		) {
-			content()
-		}
-	}
-}
-
-private fun ContentDrawScope.drawFadingEdge(
-	isStart: Boolean,
-	width: Float,
-	alpha: Float
-) {
-	val gradientColors = listOf(Color.Black, Color.Transparent)
-
-	val startX = if (isStart) 0f else size.width - width
-	val endX = if (isStart) width else size.width
-
-	val startPoint = if (isStart) Offset(startX, 0f) else Offset(endX, 0f)
-	val endPoint = if (isStart) Offset(endX, 0f) else Offset(startX, 0f)
-
-	drawRect(
-		brush = Brush.linearGradient(
-			colors = gradientColors,
-			start = startPoint,
-			end = endPoint
-		),
-		topLeft = Offset(startX, 0f),
-		size = Size(width, size.height),
-		blendMode = BlendMode.DstOut,
-		alpha = alpha
-	)
 }

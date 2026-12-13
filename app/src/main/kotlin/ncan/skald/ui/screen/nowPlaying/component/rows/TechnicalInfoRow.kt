@@ -53,7 +53,6 @@ fun NowPlayingTechnicalInfoRow() {
 				modifier = Modifier
 					.matchParentSize()
 					.clip(CircleShape)
-					.blur(8.dp)
 					.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
 			)
 

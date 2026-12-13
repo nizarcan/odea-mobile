@@ -72,18 +72,22 @@ fun LyricsScreenKaraokeText(
 		else -> 0.35f
 	}
 
-	val alphaTransition by animateFloatAsState(
+	val alphaState = animateFloatAsState(
 		targetValue = if (isActive) 1f else inactiveAlpha,
 		animationSpec = spring(stiffness = Spring.StiffnessLow)
 	)
 
-	val textStyle = MaterialTheme.typography.headlineLargeEmphasized.copy(
-		lineBreak = LineBreak(
-			strategy = LineBreak.Strategy.HighQuality,
-			strictness = LineBreak.Strictness.Strict,
-			wordBreak = LineBreak.WordBreak.Phrase
+	val baseTypography = MaterialTheme.typography.headlineLargeEmphasized
+	val textStyle = remember(baseTypography) {
+		baseTypography.copy(
+			lineBreak = LineBreak(
+				strategy = LineBreak.Strategy.HighQuality,
+				strictness = LineBreak.Strictness.Strict,
+				wordBreak = LineBreak.WordBreak.Phrase
+			)
 		)
-	)
+	}
+	val baseColor = if (lyricsBrightInactive) Color.White else MaterialTheme.colorScheme.onSurface
 
 	Box(modifier = modifier.clickable { onClick() }) {
 		Text(
@@ -92,10 +96,11 @@ fun LyricsScreenKaraokeText(
 			fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
 			textAlign = if (isRtl) TextAlign.End else TextAlign.Start,
 			style = textStyle,
-			color = if (lyricsBrightInactive) Color.White.copy(alpha = alphaTransition * 0.4f)
-			else MaterialTheme.colorScheme.onSurface.copy(alpha = alphaTransition * 0.4f),
+			color = baseColor,
 			onTextLayout = { textLayoutResult = it },
-			modifier = Modifier.fillMaxWidth()
+			modifier = Modifier
+				.fillMaxWidth()
+				.graphicsLayer { alpha = alphaState.value * 0.4f }
 		)
 
 		if (isActive) {
@@ -108,19 +113,24 @@ fun LyricsScreenKaraokeText(
 				color = Color.White,
 				modifier = Modifier
 					.fillMaxWidth()
-					.alpha(alphaTransition)
+					.graphicsLayer {
+						alpha = alphaState.value
+						if (lyricsBeatByBeat && isBeatByBeat) {
+							compositingStrategy = CompositingStrategy.Offscreen
+						}
+					}
 					.then(
 						if (lyricsBeatByBeat && isBeatByBeat) {
 							Modifier
-								.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
 								.drawWithCache {
 									onDrawWithContent {
 										val layout = textLayoutResult ?: return@onDrawWithContent
 										drawContent()
 
-										val totalWidth = (0 until layout.lineCount).sumOf {
-											(layout.getLineRight(it) - layout.getLineLeft(it)).toDouble()
-										}.toFloat()
+										var totalWidth = 0f
+										for (i in 0 until layout.lineCount) {
+											totalWidth += layout.getLineRight(i) - layout.getLineLeft(i)
+										}
 
 										val feather = 50f
 										val adjustedTotalWidth = totalWidth + (feather * 2)
@@ -137,38 +147,60 @@ fun LyricsScreenKaraokeText(
 
 											val lineTop = layout.getLineTop(i)
 											val lineBottom = layout.getLineBottom(i)
-											val isRtl =
-												layout.getBidiRunDirection(layout.getLineStart(i)) == ResolvedTextDirection.Rtl
 
 											val startOffFadeIn =
 												currentPixelTarget - accumulatedWidth - feather
 											val endOfFadeIn =
 												currentPixelTarget - accumulatedWidth + feather
 
-											val startX = if (isRtl) lineRight else lineLeft
-											val endX = if (isRtl) lineLeft else lineRight
+											when {
+												startOffFadeIn >= lineWidth -> {
+													drawRect(
+														color = Color.White,
+														topLeft = Offset(lineLeft, lineTop),
+														size = Size(lineWidth, lineBottom - lineTop),
+														blendMode = BlendMode.SrcIn
+													)
+												}
 
-											val brush = Brush.linearGradient(
-												0.0f to Color.White,
-												(startOffFadeIn / lineWidth).coerceIn(
-													0f,
-													1f
-												) to Color.White,
-												(endOfFadeIn / lineWidth).coerceIn(
-													0f,
-													1f
-												) to Color.Transparent,
-												1.0f to Color.Transparent,
-												start = Offset(startX, 0f),
-												end = Offset(endX, 0f)
-											)
+												endOfFadeIn <= 0f -> {
+													drawRect(
+														color = Color.Transparent,
+														topLeft = Offset(lineLeft, lineTop),
+														size = Size(lineWidth, lineBottom - lineTop),
+														blendMode = BlendMode.SrcIn
+													)
+												}
 
-											drawRect(
-												brush = brush,
-												topLeft = Offset(lineLeft, lineTop),
-												size = Size(lineWidth, lineBottom - lineTop),
-												blendMode = BlendMode.SrcIn
-											)
+												else -> {
+													val lineIsRtl =
+														layout.getBidiRunDirection(layout.getLineStart(i)) == ResolvedTextDirection.Rtl
+													val startX = if (lineIsRtl) lineRight else lineLeft
+													val endX = if (lineIsRtl) lineLeft else lineRight
+
+													val brush = Brush.linearGradient(
+														0.0f to Color.White,
+														(startOffFadeIn / lineWidth).coerceIn(
+															0f,
+															1f
+														) to Color.White,
+														(endOfFadeIn / lineWidth).coerceIn(
+															0f,
+															1f
+														) to Color.Transparent,
+														1.0f to Color.Transparent,
+														start = Offset(startX, 0f),
+														end = Offset(endX, 0f)
+													)
+
+													drawRect(
+														brush = brush,
+														topLeft = Offset(lineLeft, lineTop),
+														size = Size(lineWidth, lineBottom - lineTop),
+														blendMode = BlendMode.SrcIn
+													)
+												}
+											}
 											accumulatedWidth += lineWidth
 										}
 									}

@@ -129,7 +129,11 @@ fun LyricsScreenContent(
 		state = listState,
 		contentPadding = contentPadding + PaddingValues(top = 16.dp)
 	) {
-		itemsIndexed(lyrics) { index, line ->
+		itemsIndexed(
+			items = lyrics,
+			key = { index, line -> "${index}_${line.time?.inWholeMilliseconds ?: -1L}" },
+			contentType = { _, _ -> "lyric_line" }
+		) { index, line ->
 			val isActive = !isSynced || index == activeIndex
 			val isSelected = selectedIndices.contains(index)
 			val isEmphasised = (isActive && !isSelecting) || isSelected
@@ -164,10 +168,6 @@ fun LyricsScreenContent(
 				},
 				animationSpec = spring(stiffness = Spring.StiffnessLow)
 			)
-			val linePaddingY by animateDpAsState(
-				targetValue = if (isEmphasised) 20.dp else 12.dp,
-				animationSpec = MaterialTheme.motionScheme.slowSpatialSpec()
-			)
 			val lineOffsetY by animateDpAsState(
 				targetValue = when {
 					isActive || isSelecting || !isSynced -> 0.dp
@@ -176,17 +176,14 @@ fun LyricsScreenContent(
 				},
 				animationSpec = spring(stiffness = Spring.StiffnessLow)
 			)
-			val lineBlurRadius by animateDpAsState(
-				targetValue = when {
-					isSelecting -> 0.dp
-					!isSynced -> 0.dp
-					isActive -> 0.dp
-					distance == 1 -> 1.5.dp
-					distance == 2 -> 3.dp
-					else -> 4.5.dp
-				},
-				animationSpec = spring(stiffness = Spring.StiffnessLow)
-			)
+			// Use stepped blur radii instead of animating Modifier.blur per frame to avoid
+			// recreating GPU RenderEffects at 60 fps during line transitions.
+			val lineBlurRadius = when {
+				isSelecting || !isSynced || isActive -> 0.dp
+				distance == 1 -> 1.5.dp
+				distance == 2 -> 3.dp
+				else -> 4.5.dp
+			}
 
 			val highlight = if (isSelecting) isSelected else isActive
 			val hasWords = !line.words.isNullOrEmpty()
@@ -254,7 +251,7 @@ fun LyricsScreenContent(
 					}
 				},
 				modifier = Modifier
-					.padding(horizontal = 32.dp, vertical = linePaddingY)
+					.padding(horizontal = 32.dp, vertical = 14.dp)
 					.graphicsLayer {
 						scaleX = lineScale
 						scaleY = lineScale

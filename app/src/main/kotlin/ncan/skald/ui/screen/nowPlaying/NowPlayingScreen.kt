@@ -137,7 +137,7 @@ fun NowPlayingScreen() {
 			) {
 				BlendBackground(
 					coverArtId = song?.coverArtId,
-					isPaused = playerState.isPaused || currentScreen is Screen.Queue
+					isPaused = playerState.isPaused || currentScreen !is Screen.NowPlaying
 				)
 			}
 			if (!isPlayerCurrent) return@Box

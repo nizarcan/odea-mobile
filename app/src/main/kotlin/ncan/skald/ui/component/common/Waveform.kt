@@ -9,38 +9,32 @@ package ncan.skald.ui.component.common
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
+
+private const val BAR_COUNT = 5
 
 @Composable
 fun Waveform(
 	modifier: Modifier = Modifier,
 	isPlaying: Boolean
 ) {
-	val transition = rememberInfiniteTransition()
-	Row(
-		modifier = modifier.height(18.dp),
-		horizontalArrangement = Arrangement.spacedBy(2.dp),
-		verticalAlignment = Alignment.CenterVertically
-	) {
-		repeat(5) { index ->
-			val fraction by transition.animateFloat(
+	val barColor = MaterialTheme.colorScheme.onSurface
+	val barFractions: List<State<Float>>? = if (isPlaying) {
+		val transition = rememberInfiniteTransition(label = "waveform")
+		List(BAR_COUNT) { index ->
+			transition.animateFloat(
 				initialValue = 0.2f,
 				targetValue = 1f,
 				animationSpec = infiniteRepeatable(
@@ -49,16 +43,30 @@ fun Waveform(
 						easing = FastOutSlowInEasing
 					),
 					repeatMode = RepeatMode.Reverse
-				)
+				),
+				label = "bar_$index"
 			)
-			val limit by animateFloatAsState(
-				if (isPlaying) 1f else .2f
-			)
-			Box(
-				modifier = Modifier
-					.width(3.dp)
-					.fillMaxHeight(fraction.coerceAtMost(limit))
-					.background(MaterialTheme.colorScheme.onSurface, shape = CircleShape)
+		}
+	} else {
+		null
+	}
+
+	// 5 bars * 3dp + 4 gaps * 2dp = 23dp wide, 18dp tall
+	Canvas(modifier = modifier.size(width = 23.dp, height = 18.dp)) {
+		val barWidth = 3.dp.toPx()
+		val gap = 2.dp.toPx()
+		val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+
+		for (index in 0 until BAR_COUNT) {
+			val fraction = barFractions?.get(index)?.value ?: 0.2f
+			val barHeight = (size.height * fraction).coerceAtLeast(barWidth)
+			val left = index * (barWidth + gap)
+			val top = (size.height - barHeight) / 2f
+			drawRoundRect(
+				color = barColor,
+				topLeft = Offset(left, top),
+				size = Size(barWidth, barHeight),
+				cornerRadius = corner
 			)
 		}
 	}
