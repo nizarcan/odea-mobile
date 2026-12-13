@@ -32,11 +32,12 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -49,9 +50,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import ncan.skald.R
 import ncan.skald.di.LocalNavStack
+import ncan.skald.domain.playback.AudiobookPlaybackState
+import kotlin.time.Duration.Companion.seconds
 import ncan.skald.preferences.PreferenceManager
 import ncan.skald.domain.model.settings.MiniPlayerProgressStyle
 import ncan.skald.domain.model.settings.MiniPlayerStyle
@@ -145,7 +150,6 @@ fun MiniPlayer(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val isDetached = preferenceManager.miniPlayerStyle == MiniPlayerStyle.Detached
 
-	val progress = if (isBook) audiobookState.progressFraction else playerState.progress
 	val skipBackDescription = stringResource(
 		R.string.action_skip_back,
 		preferenceManager.skipBackSeconds
@@ -198,18 +202,26 @@ fun MiniPlayer(
 		when (preferenceManager.miniPlayerProgressStyle) {
 			MiniPlayerProgressStyle.Line -> {
 				val alignment = if (isDetached) Alignment.BottomStart else Alignment.TopStart
-				LineProgressBar(
+				MiniPlayerProgressIndicator(
+					player = player,
+					audiobookState = audiobookState,
+					isBook = isBook,
+					style = MiniPlayerProgressStyle.Line,
 					modifier = Modifier.align(alignment),
 					contentAlignment = alignment,
-					progress = progress,
 					enabled = isInteractive
 				)
 			}
 
 			MiniPlayerProgressStyle.Overlay -> {
-				OverlayProgressBar(
+				MiniPlayerProgressIndicator(
+					player = player,
+					audiobookState = audiobookState,
+					isBook = isBook,
+					style = MiniPlayerProgressStyle.Overlay,
 					modifier = Modifier.matchParentSize(),
-					progress = progress
+					contentAlignment = Alignment.TopStart,
+					enabled = isInteractive
 				)
 			}
 
@@ -260,20 +272,10 @@ fun MiniPlayer(
 						style = MaterialTheme.typography.bodyMedium
 					)
 					val bookTitle = song?.albumTitle ?: song?.title.orEmpty()
-					val remaining = audiobookState.remaining.toHoursMinutesSeconds()
-					MarqueeText(
-						text = if (audiobookState.hasChapters) {
-							stringResource(
-								R.string.audiobook_mini_chapter_subtitle,
-								remaining,
-								bookTitle
-							)
-						} else {
-							stringResource(R.string.audiobook_mini_book_left, remaining)
-						},
-						style = MaterialTheme.typography.bodyMedium.copy(
-							color = MaterialTheme.colorScheme.onSurfaceVariant
-						)
+					MiniPlayerBookSubtitle(
+						player = player,
+						audiobookState = audiobookState,
+						bookTitle = bookTitle
 					)
 					return@Column
 				}
@@ -284,14 +286,17 @@ fun MiniPlayer(
 					)
 				}
 				val notPlayingString = stringResource(R.string.info_not_playing)
-				MarqueeText(
-					text = buildAnnotatedString {
+				val artistText = remember(song?.artists, notPlayingString) {
+					buildAnnotatedString {
 						if (song != null) {
 							appendArtists(song.artists)
 						} else {
 							append(notPlayingString)
 						}
-					},
+					}
+				}
+				MarqueeText(
+					text = artistText,
 					style = MaterialTheme.typography.bodyMedium.copy(
 						color = MaterialTheme.colorScheme.onSurfaceVariant
 					)
@@ -354,40 +359,105 @@ fun MiniPlayer(
 }
 
 @Composable
-private fun LineProgressBar(
+private fun MiniPlayerBookSubtitle(
+	player: PlayerRepository,
+	audiobookState: AudiobookPlaybackState,
+	bookTitle: String
+) {
+	val bookPositionSeconds by remember(player) {
+		player.bookPosition.map { it.inWholeSeconds }.distinctUntilChanged()
+	}.collectAsStateWithLifecycle(initialValue = player.bookPosition.value.inWholeSeconds)
+
+	val remaining = audiobookState.remainingAt(bookPositionSeconds.seconds).toHoursMinutesSeconds()
+	MarqueeText(
+		text = if (audiobookState.hasChapters) {
+			stringResource(
+				R.string.audiobook_mini_chapter_subtitle,
+				remaining,
+				bookTitle
+			)
+		} else {
+			stringResource(R.string.audiobook_mini_book_left, remaining)
+		},
+		style = MaterialTheme.typography.bodyMedium.copy(
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+	)
+}
+
+@Composable
+private fun MiniPlayerProgressIndicator(
+	player: PlayerRepository,
+	audiobookState: AudiobookPlaybackState,
+	isBook: Boolean,
+	style: MiniPlayerProgressStyle,
 	modifier: Modifier = Modifier,
 	contentAlignment: Alignment,
-	progress: Float,
 	enabled: Boolean
 ) {
-	Box(
-		modifier = modifier,
-		contentAlignment = contentAlignment
-	) {
-		Box(
-			modifier = Modifier
-				.background(MaterialTheme.colorScheme.primary)
-				.fillMaxWidth(if (enabled) progress else 0f)
-				.height(3.dp)
-		)
+	val progressState = if (isBook) {
+		val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
+		audiobookState.progressFractionAt(bookPosition)
+	} else {
+		val trackProgress by player.progress.collectAsStateWithLifecycle()
+		trackProgress
 	}
+
+	when (style) {
+		MiniPlayerProgressStyle.Line -> LineProgressBar(
+			modifier = modifier,
+			progress = { progressState },
+			enabled = enabled
+		)
+
+		MiniPlayerProgressStyle.Overlay -> OverlayProgressBar(
+			modifier = modifier,
+			progress = { progressState }
+		)
+
+		MiniPlayerProgressStyle.Hidden -> {}
+	}
+}
+
+@Composable
+private fun LineProgressBar(
+	modifier: Modifier = Modifier,
+	progress: () -> Float,
+	enabled: Boolean
+) {
+	val color = MaterialTheme.colorScheme.primary
+	Box(
+		modifier = modifier
+			.fillMaxWidth()
+			.height(3.dp)
+			.drawBehind {
+				if (!enabled) return@drawBehind
+				val fraction = progress().coerceIn(0f, 1f)
+				if (fraction > 0f) {
+					drawRect(
+						color = color,
+						size = size.copy(width = size.width * fraction)
+					)
+				}
+			}
+	)
 }
 
 @Composable
 private fun OverlayProgressBar(
 	modifier: Modifier = Modifier,
-	progress: Float
+	progress: () -> Float
 ) {
 	val fillColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
 	Box(
-		modifier = modifier
-			.background(
-				brush = Brush.horizontalGradient(
-					0f to fillColor,
-					progress to fillColor,
-					(progress + 0.001f).coerceIn(0f, 1f) to Color.Transparent,
-					1f to Color.Transparent
+		modifier = modifier.drawBehind {
+			val fraction = progress().coerceIn(0f, 1f)
+			if (fraction > 0f) {
+				drawRect(
+					color = fillColor,
+					size = size.copy(width = size.width * fraction)
 				)
-			)
+			}
+		}
 	)
 }

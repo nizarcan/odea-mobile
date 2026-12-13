@@ -27,16 +27,19 @@ data class TrackPosition(
 fun mapBookPositionToTrack(trackDurations: List<Duration>, position: Duration): TrackPosition? {
 	if (trackDurations.isEmpty()) return null
 
-	val lengths = trackDurations.map { it.inWholeMilliseconds.coerceAtLeast(0L) }
-	val total = lengths.sum()
+	var total = 0L
+	for (i in trackDurations.indices) {
+		total += trackDurations[i].inWholeMilliseconds.coerceAtLeast(0L)
+	}
 	if (total <= 0L) return TrackPosition(0, Duration.ZERO)
 
 	val target = position.inWholeMilliseconds.coerceIn(0L, total)
 	var trackStart = 0L
 
-	lengths.forEachIndexed { index, length ->
+	for (index in trackDurations.indices) {
+		val length = trackDurations[index].inWholeMilliseconds.coerceAtLeast(0L)
 		val trackEnd = trackStart + length
-		val isLastTrack = index == lengths.lastIndex
+		val isLastTrack = index == trackDurations.lastIndex
 
 		if (target < trackEnd || isLastTrack) {
 			val offset = (target - trackStart).coerceIn(0L, length)
@@ -46,7 +49,8 @@ fun mapBookPositionToTrack(trackDurations: List<Duration>, position: Duration): 
 		trackStart = trackEnd
 	}
 
-	return TrackPosition(lengths.lastIndex, lengths.last().milliseconds)
+	val lastLength = trackDurations.last().inWholeMilliseconds.coerceAtLeast(0L)
+	return TrackPosition(trackDurations.lastIndex, lastLength.milliseconds)
 }
 
 /**
@@ -60,7 +64,10 @@ fun mapTrackPositionToBook(
 	if (trackDurations.isEmpty()) return Duration.ZERO
 
 	val index = trackIndex.coerceIn(0, trackDurations.lastIndex)
-	val positionBeforeTrack = trackDurations.take(index).sumOf { it.inWholeMilliseconds }
+	var positionBeforeTrack = 0L
+	for (i in 0 until index) {
+		positionBeforeTrack += trackDurations[i].inWholeMilliseconds
+	}
 	val trackLength = trackDurations[index].inWholeMilliseconds.coerceAtLeast(0L)
 	val offset = offsetInTrack.inWholeMilliseconds.coerceIn(0L, trackLength)
 

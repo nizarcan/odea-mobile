@@ -30,24 +30,39 @@ data class AudiobookPlaybackState(
 
 	/** Progress through the whole book, used when the book has no chapters. */
 	val bookProgress: Float
-		get() = bookProgressFraction(bookDuration, bookPosition)
+		get() = bookProgressAt(bookPosition)
 
 	/** Progress through the current chapter, if any. */
 	val chapterProgress: Float
-		get() = currentChapter?.let { chapterProgressFraction(it, bookPosition) } ?: bookProgress
+		get() = chapterProgressAt(bookPosition)
 
 	/**
 	 * Single progress value for compact indicators (mini player, side bar). Chapters are a book's
 	 * navigation unit, so the line follows the chapter; books without chapters use the book.
 	 */
 	val progressFraction: Float
-		get() = if (hasChapters) chapterProgress else bookProgress
+		get() = progressFractionAt(bookPosition)
 
 	/** Time left in the current chapter, or the whole book when there are no chapters. */
 	val remaining: Duration
-		get() = currentChapter?.let { timeLeftInChapter(it, bookPosition) }
-			?: timeLeftInBook(bookDuration, bookPosition)
+		get() = remainingAt(bookPosition)
 
 	val bookRemaining: Duration
-		get() = timeLeftInBook(bookDuration, bookPosition)
+		get() = bookRemainingAt(bookPosition)
+
+	fun bookProgressAt(position: Duration): Float =
+		bookProgressFraction(bookDuration, position)
+
+	fun chapterProgressAt(position: Duration): Float =
+		currentChapter?.let { chapterProgressFraction(it, position) } ?: bookProgressAt(position)
+
+	fun progressFractionAt(position: Duration): Float =
+		if (hasChapters) chapterProgressAt(position) else bookProgressAt(position)
+
+	fun remainingAt(position: Duration): Duration =
+		currentChapter?.let { timeLeftInChapter(it, position) }
+			?: timeLeftInBook(bookDuration, position)
+
+	fun bookRemainingAt(position: Duration): Duration =
+		timeLeftInBook(bookDuration, position)
 }

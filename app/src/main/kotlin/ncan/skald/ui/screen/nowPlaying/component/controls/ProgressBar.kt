@@ -51,7 +51,9 @@ fun NowPlayingProgressBar(ticks: List<Float> = emptyList()) {
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val audiobookState by player.audiobookState.collectAsStateWithLifecycle()
 	val isBook = audiobookState.isBook
-	val progress = if (isBook) audiobookState.bookProgress else playerState.progress
+	val trackProgress by player.progress.collectAsStateWithLifecycle()
+	val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
+	val progress = if (isBook) audiobookState.bookProgressAt(bookPosition) else trackProgress
 	val enabled = playerState.currentSong != null
 	val sliderState = rememberSliderState(value = progress)
 

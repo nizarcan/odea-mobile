@@ -98,15 +98,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun QueueScreen() {
 	val viewModel = koinViewModel<QueueViewModel>()
 	val player = koinInject<PlayerRepository>()
-	val state = player.uiState.collectAsStateWithLifecycle()
-
-	val playerState by remember(player) {
-		player.uiState
-			.map { it.copy(progress = 0f) }
-			.distinctUntilChanged()
-	}.collectAsStateWithLifecycle(
-		initialValue = state.value.copy(progress = 0f)
-	)
+	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val sheetState = LocalSheetState.current
 	val setSheetGesturesEnabled = LocalSetSheetGesturesEnabled.current
 
@@ -313,7 +305,6 @@ private fun QueueInfoText(
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val queueInfoType = preferenceManager.queueInfoType
-	val state = player.uiState.collectAsStateWithLifecycle()
 
 	val songCountText = when (queueInfoType) {
 		QueueInfoType.Full -> pluralStringResource(R.plurals.count_songs, queue.size, queue.size)
@@ -336,12 +327,12 @@ private fun QueueInfoText(
 	}
 
 	val elapsedMillis by remember(player, currentTrackMillis) {
-		player.uiState.map {
-			(it.progress * currentTrackMillis).toLong() / 1000 * 1000
+		player.progress.map {
+			(it * currentTrackMillis).toLong() / 1000 * 1000
 		}.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
 		initialValue =
-			(state.value.progress * currentTrackMillis).toLong() / 1000 * 1000
+			(player.progress.value * currentTrackMillis).toLong() / 1000 * 1000
 	)
 	val durationText = remember(
 		queueInfoType,

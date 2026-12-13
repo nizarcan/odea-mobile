@@ -48,9 +48,10 @@ fun NowPlayingDurationsRow() {
 	// Books show both book elapsed and book remaining, with the chapter in the middle. The
 	// music time-remaining toggle has no meaning when both ends are already shown.
 	if (audiobookState.isBook) {
+		val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
 		Row(Modifier.padding(horizontal = 16.dp)) {
 			Text(
-				text = audiobookState.bookPosition.toHoursMinutesSeconds(),
+				text = bookPosition.toHoursMinutesSeconds(),
 				color = color,
 				style = style
 			)
@@ -68,7 +69,7 @@ fun NowPlayingDurationsRow() {
 				Spacer(Modifier.weight(1f))
 			}
 			Text(
-				text = "-${audiobookState.bookRemaining.toHoursMinutesSeconds()}",
+				text = "-${audiobookState.bookRemainingAt(bookPosition).toHoursMinutesSeconds()}",
 				color = color,
 				style = style
 			)
@@ -86,7 +87,8 @@ fun NowPlayingDurationsRow() {
 			}
 
 			duration != null -> {
-				val currentSeconds = (duration.inWholeSeconds * playerState.progress).toLong()
+				val trackProgress by player.progress.collectAsStateWithLifecycle()
+				val currentSeconds = (duration.inWholeSeconds * trackProgress).toLong()
 				val remainingSeconds = (duration.inWholeSeconds - currentSeconds).coerceAtLeast(0)
 				val elapsedText = if (preferenceManager.nowPlayingShowTimeRemaining) {
 					"-${remainingSeconds.seconds.toHoursMinutesSeconds()}"

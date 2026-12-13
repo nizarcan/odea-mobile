@@ -75,7 +75,7 @@ fun LyricsScreen(
 		onRefresh = { viewModel.refreshResults() }
 	)
 	val duration = song.duration
-	val progressState = playerState.progress
+	val progressState by player.progress.collectAsStateWithLifecycle()
 	val currentDuration = duration * progressState.toDouble()
 
 	val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()

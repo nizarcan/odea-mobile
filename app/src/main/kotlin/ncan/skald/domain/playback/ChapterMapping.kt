@@ -30,9 +30,21 @@ fun usesChapterNavigation(isBook: Boolean, chapters: List<DomainChapter>): Boole
  */
 fun chapterIndexAt(chapters: List<DomainChapter>, position: Duration): Int {
 	if (chapters.isEmpty()) return -1
+	if (position < chapters[0].start) return 0
 
-	val index = chapters.indexOfLast { position >= it.start }
-	return if (index >= 0) index else 0
+	var low = 0
+	var high = chapters.lastIndex
+	var result = 0
+	while (low <= high) {
+		val mid = (low + high) ushr 1
+		if (chapters[mid].start <= position) {
+			result = mid
+			low = mid + 1
+		} else {
+			high = mid - 1
+		}
+	}
+	return result
 }
 
 /**

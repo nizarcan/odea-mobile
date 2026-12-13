@@ -67,7 +67,10 @@ fun NowPlayingAudiobookToolsRow() {
 		is SleepTimerMode.Time ->
 			(mode.endTime - now).coerceAtLeast(Duration.ZERO).toSummaryString()
 
-		is SleepTimerMode.EndOfChapter -> audiobookState.remaining.toHoursMinutesSeconds()
+		is SleepTimerMode.EndOfChapter -> {
+			val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
+			audiobookState.remainingAt(bookPosition).toHoursMinutesSeconds()
+		}
 		else -> null
 	}
 
@@ -130,10 +133,11 @@ fun NowPlayingAudiobookToolsRow() {
 	}
 
 	if (showChapterSheet) {
+		val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
 		ChapterSheet(
 			chapters = audiobookState.chapters,
 			currentChapterIndex = audiobookState.chapterIndex,
-			bookPosition = audiobookState.bookPosition,
+			bookPosition = bookPosition,
 			onChapterSelected = { index ->
 				player.seekToChapter(index)
 				showChapterSheet = false

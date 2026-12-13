@@ -31,7 +31,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +75,9 @@ class ExoControllerHandler(
 	private val context: Context,
 	private val controller: MediaController,
 	private val state: MutableStateFlow<PlayerUiState>,
+	private val progressState: MutableStateFlow<Float>,
+	private val hasProgressSubscribers: Flow<Boolean>,
+	private val onProgressChanged: (Float) -> Unit,
 	private val preferenceManager: PreferenceManager,
 	private val downloadManager: DownloadManager,
 	private val sessionManager: SessionManager,
@@ -97,11 +102,16 @@ class ExoControllerHandler(
 		progressJob?.cancel()
 		progressJob = scope.launch {
 			while (controller.isPlaying) {
+				if (!hasProgressSubscribers.first()) {
+					hasProgressSubscribers.first { it }
+					if (!controller.isPlaying) break
+				}
 				val duration = controller.effectiveDurationMs()
 				if (duration > 0) {
 					val progress =
 						(controller.currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-					state.update { it.copy(progress = progress) }
+					progressState.value = progress
+					onProgressChanged(progress)
 				}
 				delay(200.milliseconds)
 			}
@@ -247,13 +257,17 @@ class ExoControllerHandler(
 			}
 		}
 
+		if (index == C.INDEX_UNSET) {
+			progressState.value = 0f
+			onProgressChanged(0f)
+		}
+
 		state.update { current ->
 			current.copy(
 				queue = queue,
 				currentIndex = index,
 				currentSong = currentSong,
 				currentCollection = derivedCollection ?: current.currentCollection,
-				progress = if (index == C.INDEX_UNSET) 0f else current.progress,
 				isPaused = (!controller.playWhenReady ||
 					controller.playbackState == Player.STATE_ENDED ||
 					controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
@@ -450,6 +464,9 @@ class ExoControllerHandler(
 	override fun onIsPlayingChanged(isPlaying: Boolean) {
 		if (isPlaying) {
 			startProgressLoop()
+		} else {
+			progressJob?.cancel()
+			progressJob = null
 		}
 
 		val currentSong = state.value.currentSong
@@ -652,7 +669,8 @@ class ExoControllerHandler(
 	fun seek(normalized: Float) {
 		val target = (controller.effectiveDurationMs() * normalized).toLong()
 		controller.seekTo(target)
-		state.update { it.copy(progress = normalized) }
+		progressState.value = normalized
+		onProgressChanged(normalized)
 	}
 
 	private fun updateProgress() {
@@ -660,7 +678,8 @@ class ExoControllerHandler(
 		if (duration > 0) {
 			val pos = controller.currentPosition
 			val progress = (pos.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-			state.update { it.copy(progress = progress) }
+			progressState.value = progress
+			onProgressChanged(progress)
 		}
 	}
 

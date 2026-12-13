@@ -131,7 +131,8 @@ fun PlaybackSpeedScreen() {
 						style = MaterialTheme.typography.displaySmall,
 						color = MaterialTheme.colorScheme.primary
 					)
-					val remaining = audiobookState.bookRemaining
+					val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
+					val remaining = audiobookState.bookRemainingAt(bookPosition)
 					if (remaining > Duration.ZERO) {
 						Text(
 							text = stringResource(

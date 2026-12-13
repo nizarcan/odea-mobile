@@ -9,15 +9,64 @@ package ncan.skald.domain.repository
 import ncan.skald.database.dao.AlbumDao
 import ncan.skald.domain.model.DomainChapter
 import ncan.skald.domain.playback.AudiobookTrack
+import ncan.skald.domain.playback.TrackPosition
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 data class AudiobookBook(
 	val albumId: String,
 	val tracks: List<AudiobookTrack>,
 	val chapters: List<DomainChapter>
 ) {
-	val duration: Duration
-		get() = tracks.fold(Duration.ZERO) { acc, track -> acc + track.duration }
+	val trackStartMs: LongArray = LongArray(tracks.size).also { starts ->
+		var offset = 0L
+		for (i in tracks.indices) {
+			starts[i] = offset
+			offset += tracks[i].duration.inWholeMilliseconds.coerceAtLeast(0L)
+		}
+	}
+
+	val duration: Duration = tracks.fold(Duration.ZERO) { acc, track -> acc + track.duration }
+
+	private val trackIndexBySongId: Map<String, Int> = buildMap(tracks.size) {
+		tracks.forEachIndexed { index, track -> put(track.songId, index) }
+	}
+
+	fun trackIndexOf(songId: String): Int = trackIndexBySongId[songId] ?: -1
+
+	fun bookPositionFor(songId: String, offsetInTrack: Duration): Duration? {
+		val index = trackIndexBySongId[songId] ?: return null
+		val trackLength = tracks[index].duration.inWholeMilliseconds.coerceAtLeast(0L)
+		val clampedOffset = offsetInTrack.inWholeMilliseconds.coerceIn(0L, trackLength)
+		return (trackStartMs[index] + clampedOffset).milliseconds
+	}
+
+	fun trackPositionFor(position: Duration): TrackPosition? {
+		if (tracks.isEmpty()) return null
+		val total = duration.inWholeMilliseconds.coerceAtLeast(0L)
+		if (total <= 0L) return TrackPosition(0, Duration.ZERO)
+
+		val target = position.inWholeMilliseconds.coerceIn(0L, total)
+		var low = 0
+		var high = tracks.lastIndex
+		var index = 0
+		while (low <= high) {
+			val mid = (low + high) ushr 1
+			if (trackStartMs[mid] <= target) {
+				index = mid
+				low = mid + 1
+			} else {
+				high = mid - 1
+			}
+		}
+		// If target sits exactly on a track boundary past a 0-length or preceding track, advance to the matching track
+		while (index < tracks.lastIndex && target >= trackStartMs[index + 1]) {
+			index++
+		}
+		val length = tracks[index].duration.inWholeMilliseconds.coerceAtLeast(0L)
+		val offset = (target - trackStartMs[index]).coerceIn(0L, length)
+		return TrackPosition(index, offset.milliseconds)
+	}
 }
 
 /**

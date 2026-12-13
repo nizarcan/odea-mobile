@@ -92,10 +92,9 @@ class SleepTimerManager(
 		_mode.value = SleepTimerMode.EndOfChapter(chapter.title)
 
 		observerJob = scope.launch {
-			player.audiobookState
-				.map { it.bookPosition to it.chapterIndex }
-				.distinctUntilChanged()
-				.collect { (position, chapterIndex) ->
+			player.bookPosition
+				.collect { position ->
+					val chapterIndex = player.audiobookState.value.chapterIndex
 					if (chapterIndex != startingChapterIndex || position >= chapter.end) {
 						player.pause()
 						stopTimer()

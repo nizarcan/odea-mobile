@@ -131,13 +131,14 @@ fun SleepTimerSheet(
 			)
 
 			if (isBook) {
+				val bookPosition by player.bookPosition.collectAsStateWithLifecycle()
 				// Books sleep by time or at the end of the current chapter. Song counts and the end
 				// of a queue do not exist here.
 				val activeRemaining = when (val mode = currentMode) {
 					is SleepTimerMode.Time -> (mode.endTime - now)
 						.coerceAtLeast(Duration.ZERO).label()
 
-					is SleepTimerMode.EndOfChapter -> audiobookState.remaining.label()
+					is SleepTimerMode.EndOfChapter -> audiobookState.remainingAt(bookPosition).label()
 					else -> null
 				}
 				if (activeRemaining != null) {
@@ -187,10 +188,11 @@ fun SleepTimerSheet(
 							)
 						},
 						supportingContent = {
+							val chapterPos by player.bookPosition.collectAsStateWithLifecycle()
 							Text(
 								stringResource(
 									R.string.audiobook_end_of_chapter_in,
-									audiobookState.remaining.toHoursMinutesSeconds()
+									audiobookState.remainingAt(chapterPos).toHoursMinutesSeconds()
 								)
 							)
 						},

@@ -21,8 +21,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ncan.skald.R
@@ -89,8 +92,20 @@ class PlayerRepository(
 	private val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
+	private val _progress = MutableStateFlow(0f)
+	val progress: StateFlow<Float> = _progress.asStateFlow()
+
 	private val _audiobookState = MutableStateFlow(AudiobookPlaybackState())
 	val audiobookState: StateFlow<AudiobookPlaybackState> = _audiobookState.asStateFlow()
+
+	private val _bookPosition = MutableStateFlow(Duration.ZERO)
+	val bookPosition: StateFlow<Duration> = _bookPosition.asStateFlow()
+
+	private val hasProgressSubscribers = combine(
+		_progress.subscriptionCount,
+		_bookPosition.subscriptionCount
+	) { progressSubs, bookSubs -> progressSubs > 0 || bookSubs > 0 }
+		.distinctUntilChanged()
 
 	@Volatile
 	private var currentBook: AudiobookBook? = null
@@ -154,57 +169,88 @@ class PlayerRepository(
 	private fun observeAudiobookState() = launch {
 		var observedAlbumId: String? = null
 
-		uiState.collect { state ->
-			val song = state.currentSong
-			val albumId = song?.albumId
-			if (song == null || albumId == null) {
-				observedAlbumId = null
-				currentBook = null
-				_audiobookState.value = AudiobookPlaybackState()
-				return@collect
+		uiState
+			.map { it.currentSong }
+			.distinctUntilChangedBy { song -> song?.id to song?.albumId }
+			.collect { song ->
+				val albumId = song?.albumId
+				if (song == null || albumId == null) {
+					observedAlbumId = null
+					currentBook = null
+					_bookPosition.value = Duration.ZERO
+					_audiobookState.value = AudiobookPlaybackState()
+					return@collect
+				}
+
+				if (albumId != observedAlbumId) {
+					observedAlbumId = albumId
+					currentBook = audiobookChapterRepository.book(albumId)
+				}
+
+				val isBook = sessionManager.progress != null
+				val book = currentBook
+				if (book == null || book.trackIndexOf(song.id) < 0) {
+					_bookPosition.value = Duration.ZERO
+					_audiobookState.value = AudiobookPlaybackState(albumId = albumId, isBook = isBook)
+					return@collect
+				}
+
+				val bookPos = computeBookPosition(book, song, _progress.value) ?: Duration.ZERO
+				_bookPosition.value = bookPos
+				_audiobookState.value = AudiobookPlaybackState(
+					albumId = albumId,
+					isBook = isBook,
+					chapters = book.chapters,
+					chapterIndex = chapterIndexAt(book.chapters, bookPos),
+					bookDuration = book.duration
+				)
 			}
+	}
 
-			if (albumId != observedAlbumId) {
-				observedAlbumId = albumId
-				currentBook = audiobookChapterRepository.book(albumId)
-			}
+	private fun computeBookPosition(
+		book: AudiobookBook,
+		song: DomainSong,
+		fallbackProgress: Float
+	): Duration? {
+		// The controller knows the exact position inside the current file. Deriving it from the
+		// float progress loses milliseconds, which is enough to land just before a chapter
+		// boundary and make next/previous stick to the current chapter.
+		val positionInTrack = controller
+			?.currentPosition
+			?.takeIf { it >= 0L }
+			?.milliseconds
+			?: (song.duration * fallbackProgress.toDouble()).coerceAtLeast(ZERO)
+		return book.bookPositionFor(song.id, positionInTrack)
+	}
 
-			val isBook = sessionManager.progress != null
-			val book = currentBook
-			if (book == null) {
-				_audiobookState.value = AudiobookPlaybackState(albumId = albumId, isBook = isBook)
-				return@collect
-			}
+	private fun onProgressTick(trackProgress: Float) {
+		val book = currentBook ?: return
+		val song = _uiState.value.currentSong ?: return
+		if (book.albumId != song.albumId) return
 
-			val trackIndex = book.tracks.indexOfFirst { it.songId == song.id }
-			if (trackIndex < 0) {
-				_audiobookState.value = AudiobookPlaybackState(albumId = albumId, isBook = isBook)
-				return@collect
-			}
+		val bookPos = computeBookPosition(book, song, trackProgress) ?: return
+		_bookPosition.value = bookPos
 
-			// The controller knows the exact position inside the current file. Deriving it from the
-			// float progress loses milliseconds, which is enough to land just before a chapter
-			// boundary and make next/previous stick to the current chapter.
-			val positionInTrack = controller
-				?.currentPosition
-				?.takeIf { it >= 0L }
-				?.milliseconds
-				?: (song.duration * state.progress.toDouble()).coerceAtLeast(ZERO)
-			val bookPosition = mapTrackPositionToBook(
-				trackDurations = book.tracks.map { it.duration },
-				trackIndex = trackIndex,
-				offsetInTrack = positionInTrack
-			)
-
+		val current = _audiobookState.value
+		val chapterIndex = chapterIndexAt(book.chapters, bookPos)
+		if (current.chapterIndex != chapterIndex || current.albumId != book.albumId) {
 			_audiobookState.value = AudiobookPlaybackState(
-				albumId = albumId,
+				albumId = book.albumId,
 				isBook = sessionManager.progress != null,
 				chapters = book.chapters,
-				chapterIndex = chapterIndexAt(book.chapters, bookPosition),
-				bookPosition = bookPosition,
+				chapterIndex = chapterIndex,
 				bookDuration = book.duration
 			)
 		}
+	}
+
+	private fun currentBookPosition(): Duration {
+		val book = currentBook
+		val song = _uiState.value.currentSong
+		if (book != null && song != null && book.albumId == song.albumId) {
+			computeBookPosition(book, song, _progress.value)?.let { return it }
+		}
+		return _bookPosition.value
 	}
 
 	private fun seekToBookPosition(position: Duration) = launch(Dispatchers.Main.immediate) {
@@ -212,10 +258,7 @@ class PlayerRepository(
 		val controller = controller ?: return@launch
 		val clamped = position.coerceIn(Duration.ZERO, book.duration)
 
-		val target = mapBookPositionToTrack(
-			trackDurations = book.tracks.map { it.duration },
-			position = clamped
-		) ?: return@launch
+		val target = book.trackPositionFor(clamped) ?: return@launch
 
 		val songId = book.tracks.getOrNull(target.trackIndex)?.songId ?: return@launch
 		val itemIndex = (0 until controller.mediaItemCount).firstOrNull { index ->
@@ -226,11 +269,12 @@ class PlayerRepository(
 
 		// The progress state of a paused player is not refreshed by the controller, so reflect the
 		// new book position right away instead of waiting for playback to resume.
+		_bookPosition.value = clamped
 		val state = _audiobookState.value
-		_audiobookState.value = state.copy(
-			bookPosition = clamped,
-			chapterIndex = chapterIndexAt(state.chapters, clamped)
-		)
+		val newChapterIndex = chapterIndexAt(state.chapters, clamped)
+		if (state.chapterIndex != newChapterIndex) {
+			_audiobookState.value = state.copy(chapterIndex = newChapterIndex)
+		}
 	}
 
 	fun seekToChapter(chapterIndex: Int) = launch(Dispatchers.Main.immediate) {
@@ -251,7 +295,7 @@ class PlayerRepository(
 		val delta = preferenceManager.skipBackSeconds.seconds
 
 		if (state.isBook) {
-			seekToBookPosition((state.bookPosition - delta).coerceAtLeast(ZERO))
+			seekToBookPosition((currentBookPosition() - delta).coerceAtLeast(ZERO))
 		} else {
 			val controller = controller ?: return@launch
 			controller.seekTo((controller.currentPosition - delta.inWholeMilliseconds).coerceAtLeast(0L))
@@ -263,7 +307,7 @@ class PlayerRepository(
 		val delta = preferenceManager.skipForwardSeconds.seconds
 
 		if (state.isBook) {
-			seekToBookPosition((state.bookPosition + delta).coerceAtMost(state.bookDuration))
+			seekToBookPosition((currentBookPosition() + delta).coerceAtMost(state.bookDuration))
 		} else {
 			val controller = controller ?: return@launch
 			val duration = controller.duration
@@ -382,7 +426,8 @@ class PlayerRepository(
 		val savedState = stateRepository.getState().copy(isPaused = true, isLoading = false)
 		savedState.queue.forEach { queueSongsById[it.id] = it }
 		savedState.currentSong?.let(::rememberCurrentSong)
-		_uiState.value = savedState
+		_progress.value = savedState.progress
+		_uiState.value = savedState.copy(progress = 0f)
 		return savedState
 	}
 
@@ -440,7 +485,7 @@ class PlayerRepository(
 					old.isShuffleEnabled == new.isShuffleEnabled
 			}
 			.collect { state ->
-				stateRepository.setState(state)
+				stateRepository.setState(state.copy(progress = _progress.value))
 			}
 	}
 
@@ -458,6 +503,9 @@ class PlayerRepository(
 					context = application,
 					controller = controller,
 					state = _uiState,
+					progressState = _progress,
+					hasProgressSubscribers = hasProgressSubscribers,
+					onProgressChanged = ::onProgressTick,
 					preferenceManager = preferenceManager,
 					downloadManager = downloadManager,
 					sessionManager = sessionManager,
@@ -547,7 +595,7 @@ class PlayerRepository(
 		val snapshot = SavedQueueSnapshot(
 			songs = cappedSongs,
 			activeIndex = cappedIndex,
-			progress = currentState.progress,
+			progress = _progress.value,
 			isPaused = currentState.isPaused,
 			shuffleOrder = currentState.shuffleOrder,
 			isShuffleEnabled = currentState.isShuffleEnabled,
@@ -779,7 +827,13 @@ class PlayerRepository(
 	 */
 	suspend fun prepareForAccountSwitch() = withContext(Dispatchers.Main.immediate) {
 		controller?.pause()
-		stateRepository.setState(_uiState.value.copy(isPaused = true, isLoading = false))
+		stateRepository.setState(
+			_uiState.value.copy(
+				progress = _progress.value,
+				isPaused = true,
+				isLoading = false
+			)
+		)
 	}
 
 	fun resume() = launch(Dispatchers.Main.immediate) {
@@ -796,7 +850,7 @@ class PlayerRepository(
 		// (a single file book has no next media item but does have a next chapter).
 		val state = _audiobookState.value
 		if (state.hasChapters) {
-			val index = nextChapterIndex(state.chapters, state.bookPosition)
+			val index = nextChapterIndex(state.chapters, currentBookPosition())
 			state.chapters.getOrNull(index)?.let { chapter ->
 				seekToBookPosition(chapter.start)
 				return@launch
@@ -813,7 +867,7 @@ class PlayerRepository(
 	fun previous() = launch(Dispatchers.Main.immediate) {
 		val state = _audiobookState.value
 		if (state.hasChapters) {
-			val index = previousChapterIndex(state.chapters, state.bookPosition)
+			val index = previousChapterIndex(state.chapters, currentBookPosition())
 			state.chapters.getOrNull(index)?.let { chapter ->
 				seekToBookPosition(chapter.start)
 				return@launch

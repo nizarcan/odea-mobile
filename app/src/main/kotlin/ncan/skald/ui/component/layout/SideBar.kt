@@ -31,6 +31,7 @@ import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -48,6 +51,8 @@ import ncan.skald.R
 import ncan.skald.di.LocalNavStack
 import ncan.skald.domain.manager.session.SessionManager
 import ncan.skald.domain.model.settings.NavbarConfig
+import ncan.skald.domain.playback.AudiobookPlaybackState
+import kotlin.time.Duration.Companion.seconds
 import ncan.skald.domain.model.settings.NavbarTab
 import ncan.skald.playback.PlayerRepository
 import ncan.skald.ui.component.common.CoverArt
@@ -149,16 +154,6 @@ private fun SideBarMiniPlayer(
 	} else {
 		song?.title
 	}
-	val bookSubtitle = if (isBook) {
-		val remaining = audiobookState.remaining.toHoursMinutesSeconds()
-		if (audiobookState.hasChapters) {
-			stringResource(R.string.audiobook_mini_chapter_subtitle, remaining, bookTitle)
-		} else {
-			stringResource(R.string.audiobook_mini_book_left, remaining)
-		}
-	} else {
-		null
-	}
 
 	val padding by animateDpAsState(
 		if (railExpanded) 8.dp else 0.dp,
@@ -208,13 +203,11 @@ private fun SideBarMiniPlayer(
 						overflow = TextOverflow.Ellipsis,
 						style = MaterialTheme.typography.bodyMedium
 					)
-					if (bookSubtitle != null) {
-						Text(
-							text = bookSubtitle,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							style = MaterialTheme.typography.bodyMedium
+					if (isBook) {
+						SideBarBookSubtitle(
+							player = player,
+							audiobookState = audiobookState,
+							bookTitle = bookTitle
 						)
 					} else {
 						song?.artists?.let { artists ->
@@ -233,6 +226,30 @@ private fun SideBarMiniPlayer(
 			}
 		}
 	}
+}
+
+@Composable
+private fun SideBarBookSubtitle(
+	player: PlayerRepository,
+	audiobookState: AudiobookPlaybackState,
+	bookTitle: String
+) {
+	val bookPositionSeconds by remember(player) {
+		player.bookPosition.map { it.inWholeSeconds }.distinctUntilChanged()
+	}.collectAsStateWithLifecycle(initialValue = player.bookPosition.value.inWholeSeconds)
+
+	val remaining = audiobookState.remainingAt(bookPositionSeconds.seconds).toHoursMinutesSeconds()
+	Text(
+		text = if (audiobookState.hasChapters) {
+			stringResource(R.string.audiobook_mini_chapter_subtitle, remaining, bookTitle)
+		} else {
+			stringResource(R.string.audiobook_mini_book_left, remaining)
+		},
+		maxLines = 1,
+		overflow = TextOverflow.Ellipsis,
+		color = MaterialTheme.colorScheme.onSurfaceVariant,
+		style = MaterialTheme.typography.bodyMedium
+	)
 }
 
 @Composable

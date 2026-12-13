@@ -10,6 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import ncan.skald.domain.repository.SongRepository
 import ncan.skald.playback.PlayerRepository
@@ -26,12 +29,18 @@ class NowPlayingViewModel(
 
 	init {
 		viewModelScope.launch {
-			player.uiState.collect { state ->
-				state.currentSong?.let { song ->
-					songIsStarred.value = songRepository.isSongStarred(song.id)
-					songRating.value = songRepository.getSongRating(song.id)
+			player.uiState
+				.map { it.currentSong?.id }
+				.distinctUntilChanged()
+				.collectLatest { songId ->
+					if (songId != null) {
+						songIsStarred.value = songRepository.isSongStarred(songId)
+						songRating.value = songRepository.getSongRating(songId)
+					} else {
+						songIsStarred.value = false
+						songRating.value = 0
+					}
 				}
-			}
 		}
 	}
 
