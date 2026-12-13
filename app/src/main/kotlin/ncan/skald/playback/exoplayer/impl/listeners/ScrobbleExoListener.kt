@@ -6,6 +6,8 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,7 +34,7 @@ class ScrobbleExoListener(
 	private var hasSentNowPlaying = false
 	private var progressJob: Job? = null
 	private var accumulatedPlayTime: Long = 0
-	private val scope = CoroutineScope(Dispatchers.IO)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 	init {
 		player.addListener(this)
@@ -125,13 +127,22 @@ class ScrobbleExoListener(
 	override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
 		hasTransitioned(mediaItem)
 
+	private fun needsProgressTracking(): Boolean {
+		if (sessionManager.progress != null) return false
+		val reportsPlayback = sessionManager.supportsExtension(ServerExtension.OPENSUBSONIC_PLAYBACK_REPORT)
+		val needsScrobble = preferenceManager.enableScrobbling && !hasScrobbledCurrent
+		return reportsPlayback || needsScrobble
+	}
+
 	private fun startProgressTracker() {
 		progressJob?.cancel()
+		if (!needsProgressTracking()) return
+
 		progressJob = scope.launch(Dispatchers.Main) {
 			var lastTickTime = Clock.System.now().toEpochMilliseconds()
 			var ticksSinceReport = 0
 
-			while (isActive) {
+			while (isActive && needsProgressTracking()) {
 				val now = Clock.System.now().toEpochMilliseconds()
 				val timePassed = now - lastTickTime
 				lastTickTime = now
@@ -139,6 +150,8 @@ class ScrobbleExoListener(
 				accumulatedPlayTime += timePassed
 
 				checkProgress()
+
+				if (!needsProgressTracking()) break
 
 				ticksSinceReport++
 				if (ticksSinceReport >= 5) {
@@ -252,5 +265,6 @@ class ScrobbleExoListener(
 	fun release() {
 		progressJob?.cancel()
 		player.removeListener(this)
+		scope.cancel()
 	}
 }

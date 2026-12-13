@@ -28,15 +28,14 @@ class ShareManager(
 
 	suspend fun shareImage(bitmap: ImageBitmap, fileName: String) {
 		val androidBitmap = bitmap.asAndroidBitmap()
-
-		val imageFolder = File(context.cacheDir, "shared_images")
-		imageFolder.mkdirs()
-		val file = File(imageFolder, fileName)
-
-		try {
+		val file = try {
 			withContext(dispatcher) {
-				FileOutputStream(file).use { out ->
-					androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				val imageFolder = File(context.cacheDir, "shared_images")
+				imageFolder.mkdirs()
+				File(imageFolder, fileName).also { target ->
+					FileOutputStream(target).use { out ->
+						androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+					}
 				}
 			}
 		} catch (e: Exception) {
@@ -69,10 +68,11 @@ class ShareManager(
 				put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
 				put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
 			}
-			val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)!!
-			val out = resolver.openOutputStream(uri)!!
 			withContext(dispatcher) {
-				androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)!!
+				resolver.openOutputStream(uri)!!.use { out ->
+					androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				}
 			}
 		} else {
 			// older sdks needs file management perms (I don't feel like accounting for that)

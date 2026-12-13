@@ -17,11 +17,14 @@ import androidx.media3.session.MediaController
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
@@ -110,7 +113,7 @@ class PlayerRepository(
 	@Volatile
 	private var currentBook: AudiobookBook? = null
 
-	private val scope = CoroutineScope(Dispatchers.Main)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
 	private val controllerFuture by lazy {
 		MediaController.Builder(
@@ -126,8 +129,8 @@ class PlayerRepository(
 
 	private var controllerHandler: ExoControllerHandler? = null
 
-	private val queueSongsById = WeakHashMap<String, QueueSong>()
-	private val currentSongsById = WeakHashMap<String, DomainSong>()
+	private val queueSongsById = HashMap<String, QueueSong>()
+	private val currentSongsById = HashMap<String, DomainSong>()
 
 	private fun rememberSongs(songs: List<DomainSong>) {
 		songs.forEach { queueSongsById[it.id] = it.toQueueSong() }
@@ -161,6 +164,11 @@ class PlayerRepository(
 	}
 
 	override fun close() {
+		controllerHandler?.let { handler ->
+			runCatching { controller?.removeListener(handler) }
+			runCatching { handler.release() }
+		}
+		controllerHandler = null
 		runCatching { controller?.pause() }
 		runCatching { MediaController.releaseFuture(controllerFuture) }
 		runCatching { scope.cancel() }
@@ -327,16 +335,20 @@ class PlayerRepository(
 	 * playback continues from the server side listening position (unless the book is finished).
 	 */
 	fun playNow(collection: DomainSongCollection, startIndex: Int = 0, resume: Boolean = false) {
-		playNowInternal(
-			if (collection is DomainAlbum) collection.songs.sortedWith(
-				compareBy(
-					{ it.discNumber },
-					{ it.trackNumber }
-				)
-			) else collection.songs,
-			startIndex,
-			resumeAlbumId = if (resume && collection is DomainAlbum) collection.id else null
-		)
+		launch {
+			val ordered = withContext(Dispatchers.Default) {
+				if (collection is DomainAlbum) {
+					collection.songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+				} else {
+					collection.songs
+				}
+			}
+			playNowInternal(
+				ordered,
+				startIndex,
+				resumeAlbumId = if (resume && collection is DomainAlbum) collection.id else null
+			)
+		}
 	}
 
 	fun playNow(songs: List<DomainSong>, startIndex: Int = 0) {
@@ -474,6 +486,7 @@ class PlayerRepository(
 		checkAndAutoFillQueue()
 	}
 
+	@OptIn(FlowPreview::class)
 	private fun observeAndSaveState() = launch {
 		uiState
 			.distinctUntilChanged { old, new ->
@@ -484,6 +497,7 @@ class PlayerRepository(
 					old.repeatMode == new.repeatMode &&
 					old.isShuffleEnabled == new.isShuffleEnabled
 			}
+			.debounce(500.milliseconds)
 			.collect { state ->
 				stateRepository.setState(state.copy(progress = _progress.value))
 			}
@@ -540,25 +554,28 @@ class PlayerRepository(
 	}
 
 	fun appendQueue(collection: DomainSongCollection, notify: Boolean = true) {
-		appendQueue(
-			if (collection is DomainAlbum) collection.songs.sortedWith(
-				compareBy(
-					{ it.discNumber },
-					{ it.trackNumber }
-				)
-			) else collection.songs,
-			notify
-		)
+		launch {
+			val ordered = withContext(Dispatchers.Default) {
+				if (collection is DomainAlbum) {
+					collection.songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+				} else {
+					collection.songs
+				}
+			}
+			appendQueue(ordered, notify)
+		}
 	}
 
 	fun appendQueue(songs: List<DomainSong>, notify: Boolean = true) {
-		val items = songs.map { it.toMediaItem() }
-		rememberSongs(songs)
-		if (uiState.value.queue.isEmpty()) songs.firstOrNull()?.let(::rememberCurrentSong)
-		controllerHandler?.appendOrder(songs.size)
-		controller?.addMediaItems(items)
-		controllerHandler?.pushOrder()
-		if (notify) snackBarManager.notifyAddedToQueue()
+		launch {
+			val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
+			rememberSongs(songs)
+			if (uiState.value.queue.isEmpty()) songs.firstOrNull()?.let(::rememberCurrentSong)
+			controllerHandler?.appendOrder(songs.size)
+			controller?.addMediaItems(items)
+			controllerHandler?.pushOrder()
+			if (notify) snackBarManager.notifyAddedToQueue()
+		}
 	}
 
 	fun removeFromQueue(index: Int) {
@@ -577,7 +594,6 @@ class PlayerRepository(
 
 		if (state.isShuffled) {
 			controllerHandler?.moveOrder(fromIndex, toIndex)
-			controllerHandler?.pushOrder()
 		} else {
 			controller?.moveMediaItem(fromIndex, toIndex)
 			controllerHandler?.clearOrder()

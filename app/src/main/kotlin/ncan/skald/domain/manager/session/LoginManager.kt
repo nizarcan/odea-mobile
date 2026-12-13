@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -50,9 +51,14 @@ class LoginManager(
 	private val accountSessions: AccountSessions,
 	private val jellyfinFactory: JellyfinMusicServerFactory,
 	private val audiobookshelfFactory: AudiobookshelfMusicServerFactory
-) {
+) : AutoCloseable {
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val mainScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
+	override fun close() {
+		scope.cancel()
+		mainScope.cancel()
+	}
 
 	val instanceState = TextFieldState()
 	val usernameState = TextFieldState()

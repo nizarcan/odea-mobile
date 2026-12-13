@@ -61,6 +61,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -367,7 +368,8 @@ class ExoStateHolder(
 		setBackBuffer(10_000, true)
 	}.build()
 
-	private suspend fun createPlayerInstance(): ExoPlayer = mutex.withLock {
+	@Synchronized
+	private fun createPlayerInstance(): ExoPlayer {
 		val mediaSourceFactory =
 			TranscodeMediaSourceFactory(
 				delegate = DefaultMediaSourceFactory(dataSource, extractorsFactory),
@@ -652,16 +654,12 @@ class ExoStateHolder(
 		return this
 	}
 
-	fun initState() = runBlocking {
-		if (isInitialized) return@runBlocking
+	fun initState() {
+		if (isInitialized) return
 
 		createPlayerInstance()
 		sessionPlayer = createSessionPlayer(player)
 
-		// the service can start without the UI, so restore the last mode here too
-		val savedState = stateRepository.getState()
-		player.shuffleModeEnabled = savedState.isShuffleEnabled
-		player.repeatMode = savedState.repeatMode
 		// auto builds the queue before any order is pushed, so seed ours to keep the chosen song first
 		player.shuffleOrder = BetterShuffleOrder(
 			player.mediaItemCount,
@@ -670,6 +668,18 @@ class ExoStateHolder(
 
 		isInitialized = true
 		onPlayerCreated?.invoke(this@ExoStateHolder)
+
+		// Restore persisted shuffle/repeat modes asynchronously off the main thread
+		val createdPlayer = player
+		listenerScope.launch(Dispatchers.IO) {
+			val savedState = runCatching { stateRepository.getState() }.getOrNull() ?: return@launch
+			withContext(Dispatchers.Main) {
+				if (isInitialized && player === createdPlayer) {
+					createdPlayer.shuffleModeEnabled = savedState.isShuffleEnabled
+					createdPlayer.repeatMode = savedState.repeatMode
+				}
+			}
+		}
 	}
 
 	suspend fun flushAudiobookProgress() {
@@ -688,7 +698,7 @@ class ExoStateHolder(
 
 		equalizerJob?.cancel()
 		equalizerJob = null
-		exoEqualizerManager?.releaseEqualizer()
+		exoEqualizerManager?.release()
 		exoEqualizerManager = null
 		scrobbleListener?.release()
 		scrobbleListener = null

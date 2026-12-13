@@ -130,6 +130,7 @@ class ExoControllerHandler(
 			for (i in 0 until audioGroups.length) {
 				if (audioGroups.isTrackSelected(i)) {
 					val currentItem = controller.currentMediaItem ?: return
+					val durationMs = currentItem.mediaMetadata.durationMs
 
 					val format = audioGroups.getTrackFormat(i)
 					Logger.i("MediaPlayer", "active track format: $format")
@@ -148,7 +149,7 @@ class ExoControllerHandler(
 									?: if (isOriginalFormat) {
 										currentSong?.bitRate?.times(1000)
 									} else {
-										getEstimateBitrate()
+										getEstimateBitrate(durationMs)
 									},
 								playbackSampleRate = format.sampleRate.takeIf { it != Format.NO_VALUE },
 								playbackMimeType = format.sampleMimeType,
@@ -196,6 +197,7 @@ class ExoControllerHandler(
 		// look for the next available song, wrapping around, but stop before
 		// we loop back past our own starting point
 		val nextAvailableIdx = (1..queue.size)
+			.asSequence()
 			.map { offset -> (currentIdx + offset) % queue.size }
 			.firstOrNull { index -> !queue[index].isExplicit() }
 
@@ -342,14 +344,14 @@ class ExoControllerHandler(
 				current.currentIndex.coerceAtLeast(0)
 			)
 
-	fun startOrder(size: Int, startIndex: Int) {
+	fun startOrder(size: Int, startIndex: Int, push: Boolean = false) {
 		state.update {
 			it.copy(shuffleOrder = shuffledOrder(size, startIndex))
 		}
-		pushOrder()
+		if (push) pushOrder()
 	}
 
-	fun appendOrder(count: Int) {
+	fun appendOrder(count: Int, push: Boolean = false) {
 		val current = state.value
 		if (!current.isShuffleEnabled || count <= 0) return
 
@@ -359,10 +361,10 @@ class ExoControllerHandler(
 			baseOrder(current) + (current.queue.size until current.queue.size + count).toList()
 		}
 		state.update { it.copy(shuffleOrder = order) }
-		pushOrder()
+		if (push) pushOrder()
 	}
 
-	fun insertOrder(insertAt: Int, count: Int) {
+	fun insertOrder(insertAt: Int, count: Int, push: Boolean = false) {
 		val current = state.value
 		if (!current.isShuffleEnabled || count <= 0) return
 
@@ -380,7 +382,7 @@ class ExoControllerHandler(
 			addAll(displayInsert, (insertAt until insertAt + count).toList())
 		}
 		state.update { it.copy(shuffleOrder = order) }
-		pushOrder()
+		if (push) pushOrder()
 	}
 
 	fun moveOrder(fromIndex: Int, toIndex: Int) {
@@ -393,7 +395,7 @@ class ExoControllerHandler(
 		pushOrder()
 	}
 
-	fun removeOrder(displayIndex: Int) {
+	fun removeOrder(displayIndex: Int, push: Boolean = false) {
 		val current = state.value
 		if (!current.isShuffleEnabled) return
 		val normalIndex = current.normalIndex(displayIndex)
@@ -406,7 +408,7 @@ class ExoControllerHandler(
 			emptyList()
 		}
 		state.update { it.copy(shuffleOrder = if (order.size == newSize) order else emptyList()) }
-		pushOrder()
+		if (push) pushOrder()
 	}
 
 	fun clearOrder() {
@@ -496,20 +498,33 @@ class ExoControllerHandler(
 			}
 
 		context.sendBroadcast(intent)
-		updatePlaybackState()
+		updatePlaybackFlags()
+	}
+
+	private fun updatePlaybackFlags(isLoading: Boolean = controller.playbackState == Player.STATE_BUFFERING) {
+		val isPaused = (!controller.playWhenReady ||
+			controller.playbackState == Player.STATE_ENDED ||
+			controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+		state.update { current ->
+			if (current.isPaused == isPaused && current.isLoading == isLoading) {
+				current
+			} else {
+				current.copy(isPaused = isPaused, isLoading = isLoading)
+			}
+		}
+		updateProgress()
 	}
 
 	override fun onPlaybackStateChanged(playbackState: Int) {
-		state.update { it.copy(isLoading = playbackState == Player.STATE_BUFFERING) }
-		updatePlaybackState()
+		updatePlaybackFlags(isLoading = playbackState == Player.STATE_BUFFERING)
 	}
 
 	override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
-		updatePlaybackState()
+		updatePlaybackFlags()
 	}
 
 	override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-		updatePlaybackState()
+		updatePlaybackFlags()
 	}
 
 	override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -623,29 +638,24 @@ class ExoControllerHandler(
 		resetGain()
 	}
 
-	private suspend fun getEstimateBitrate(): Int? {
-		return withContext(Dispatchers.Main) {
-			val currentItem = controller.currentMediaItem ?: return@withContext null
+	private suspend fun getEstimateBitrate(durationMs: Long?): Int? {
+		val duration = durationMs?.div(1000) ?: return null
+		if (duration <= 0) return null
 
-			val duration = (currentItem.mediaMetadata.durationMs?.div(1000))
-					?: return@withContext null
+		val song = state.value.currentSong ?: return null
+		val fileSize = runCatching {
+			downloadManager.getDownloadedFilePath(song.id)?.toFile()
+				?.length()
+				?.takeIf { it > 0L }
+		}.getOrNull()
+			?: streamCacheManager.getSongFileSize(song.id)
+			?: return SkaldDataSource.getCurrentQuality(
+				preferenceManager,
+				connectivityManager
+			).first.takeIf { it > 0 }?.times(1000)
 
-			return@withContext state.value.currentSong?.let { song ->
-				val fileSize = runCatching {
-					downloadManager.getDownloadedFilePath(song.id)?.toFile()
-						?.length()
-						?.takeIf { it > 0L }
-				}.getOrNull()
-					?: streamCacheManager.getSongFileSize(song.id)
-					?: return@let SkaldDataSource.getCurrentQuality(
-						preferenceManager,
-						connectivityManager
-					).first.takeIf { it > 0 }?.times(1000)
-
-				if (duration <= 0 || fileSize <= 0) return@let null
-				((fileSize * 8) / duration).toInt()
-			}
-		}
+		if (fileSize <= 0) return null
+		return ((fileSize * 8) / duration).toInt()
 	}
 
 	private fun String.toFile() = File(this)

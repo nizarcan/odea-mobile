@@ -34,10 +34,22 @@ class StreamCacheManager(
 			.takeIf { it != C.LENGTH_UNSET.toLong() }
 	}
 
-	fun keyFor(songId: String, bitrateKbps: Int = 0, format: String? = null): String {
-		val server = "${sessionManager.instanceUrl}:${sessionManager.username}"
+	@Volatile
+	private var cachedServerKey: String? = null
+	@Volatile
+	private var cachedServerHash: String = ""
 
-		return "$CACHE_KEY_VERSION/${server.xxHash32()}/$songId|$bitrateKbps|${format.orEmpty()}"
+	private fun serverHash(): String {
+		val server = "${sessionManager.instanceUrl}:${sessionManager.username}"
+		if (server == cachedServerKey) return cachedServerHash
+		val hash = server.xxHash32()
+		cachedServerHash = hash
+		cachedServerKey = server
+		return hash
+	}
+
+	fun keyFor(songId: String, bitrateKbps: Int = 0, format: String? = null): String {
+		return "$CACHE_KEY_VERSION/${serverHash()}/$songId|$bitrateKbps|${format.orEmpty()}"
 	}
 
 	fun clear() {

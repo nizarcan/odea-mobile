@@ -112,7 +112,7 @@ val managerModule = module {
 			)
 		}.onClose { it?.close() }
 		scopedOf(::DownloadProcessor).onClose { it?.close() }
-		scopedOf(::LoginManager)
+		scopedOf(::LoginManager).onClose { it?.close() }
 		scopedOf(::ReachabilityFlow).onClose { it?.close() }
 		scopedOf(::SessionManager).onClose { it?.close() }
 		scopedOf(::SleepTimerManager).onClose { it?.close() }

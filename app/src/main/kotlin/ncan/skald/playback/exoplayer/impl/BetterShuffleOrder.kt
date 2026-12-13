@@ -132,7 +132,7 @@ class BetterShuffleOrder(private val shuffled: IntArray) : ShuffleOrder {
 		fun createShuffledList(length: Int, startIndex: Int): IntArray {
 			val shuffled = IntArray(length)
 			for (i in 0 until length) {
-				val swapIndex = (0..i).random()
+				val swapIndex = kotlin.random.Random.nextInt(i + 1)
 				shuffled[i] = shuffled[swapIndex]
 				shuffled[swapIndex] = i
 			}

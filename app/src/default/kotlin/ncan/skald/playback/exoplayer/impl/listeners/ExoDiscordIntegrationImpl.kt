@@ -12,10 +12,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -47,14 +51,12 @@ class ExoDiscordIntegrationImpl(
 		context.getSystemService<PowerManager>()!! // idk why this would ever be null but yk
 
 	private val client = DiscordRpcClient(context)
-	private val scope = CoroutineScope(Dispatchers.Main)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 	private val mutex = Mutex()
 	private val powerSaveChangedFlow = callbackFlow {
 		val receiver = object : BroadcastReceiver() {
 			override fun onReceive(p0: Context?, p1: Intent?) {
-				launch {
-					trySend(powerManager.isPowerSaveMode)
-				}
+				trySend(powerManager.isPowerSaveMode)
 			}
 		}
 
@@ -72,16 +74,26 @@ class ExoDiscordIntegrationImpl(
 	}
 
 	init {
+		@OptIn(ExperimentalCoroutinesApi::class)
 		launch {
-			merge(
-				snapshotFlow { preferenceManager.enableDiscordIntegration },
-				snapshotFlow { preferenceManager.disableRpcWhenPowerSaving },
-				snapshotFlow { preferenceManager.discordStatusType },
-				snapshotFlow { preferenceManager.discordAppId },
-				powerSaveChangedFlow
-			).collect {
-				setCurrentActivity(player.currentMediaItem)
-			}
+			snapshotFlow { preferenceManager.enableDiscordIntegration }
+				.distinctUntilChanged()
+				.flatMapLatest { enabled ->
+					if (!enabled) {
+						setCurrentActivity(null)
+						emptyFlow()
+					} else {
+						merge(
+							snapshotFlow { preferenceManager.disableRpcWhenPowerSaving },
+							snapshotFlow { preferenceManager.discordStatusType },
+							snapshotFlow { preferenceManager.discordAppId },
+							powerSaveChangedFlow
+						)
+					}
+				}
+				.collect {
+					setCurrentActivity(player.currentMediaItem)
+				}
 		}
 	}
 
@@ -93,16 +105,17 @@ class ExoDiscordIntegrationImpl(
 		mediaItem: MediaItem?,
 		reason: @Player.MediaItemTransitionReason Int
 	) {
+		if (!preferenceManager.enableDiscordIntegration && !client.isConnectionReady) return
 		launch {
 			setCurrentActivity(mediaItem)
 		}
 	}
 
 	override fun onPlaybackStateChanged(playbackState: @Player.State Int) {
+		if (playbackState != Player.STATE_READY) return
+		if (!preferenceManager.enableDiscordIntegration && !client.isConnectionReady) return
 		launch {
-			if (playbackState == Player.STATE_READY) {
-				setCurrentActivity(player.currentMediaItem)
-			}
+			setCurrentActivity(player.currentMediaItem)
 		}
 	}
 
@@ -111,22 +124,21 @@ class ExoDiscordIntegrationImpl(
 		newPosition: Player.PositionInfo,
 		reason: @Player.DiscontinuityReason Int
 	) {
+		if (!preferenceManager.enableDiscordIntegration && !client.isConnectionReady) return
+		val isSeekOrRepeat = reason == Player.DISCONTINUITY_REASON_SEEK ||
+			reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+		val jumpedToStart = newPosition.positionMs < 5000L
+		val wasFurtherAlong = oldPosition.positionMs > 10000L
+		if (!isSeekOrRepeat || !jumpedToStart || !wasFurtherAlong) return
+
+		val item = player.currentMediaItem ?: return
 		launch {
-			val isSeekOrRepeat = reason == Player.DISCONTINUITY_REASON_SEEK ||
-				reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
-
-			val jumpedToStart = newPosition.positionMs < 5000L
-			val wasFurtherAlong = oldPosition.positionMs > 10000L
-
-			if (isSeekOrRepeat && jumpedToStart && wasFurtherAlong) {
-				if (player.currentMediaItem != null) {
-					setCurrentActivity(player.currentMediaItem)
-				}
-			}
+			setCurrentActivity(item)
 		}
 	}
 
 	override fun onIsPlayingChanged(isPlaying: Boolean) {
+		if (!preferenceManager.enableDiscordIntegration && !client.isConnectionReady) return
 		launch {
 			if (!isPlaying) {
 				setCurrentActivity(null)
@@ -147,7 +159,10 @@ class ExoDiscordIntegrationImpl(
 
 	private suspend fun setCurrentActivity(mediaItem: MediaItem?) = mutex.withLock {
 		try {
-			if (isIntegrationEnabled()) {
+			val enabled = isIntegrationEnabled()
+			if (!enabled && !client.isConnectionReady) return@withLock
+
+			if (enabled) {
 				if (!client.isConnectionReady && mediaItem != null) {
 					client.connect(preferenceManager.discordAppId)
 				}
@@ -166,9 +181,11 @@ class ExoDiscordIntegrationImpl(
 					return@withLock
 				}
 			}
-			client.clearActivity()
+			if (client.isConnectionReady) {
+				client.clearActivity()
+			}
 
-			if (client.isConnectionReady && !isIntegrationEnabled()) {
+			if (client.isConnectionReady && !enabled) {
 				client.setActivity(null) {
 					client.disconnect()
 				}

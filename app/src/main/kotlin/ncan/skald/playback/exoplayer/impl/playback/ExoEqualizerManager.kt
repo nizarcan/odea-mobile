@@ -16,6 +16,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ncan.skald.domain.manager.playback.EqualizerManager
 import ncan.skald.domain.model.settings.EqualizerMode
@@ -27,7 +29,7 @@ class ExoEqualizerManager(
 	private val context: Context
 ) : Player.Listener {
 	private var equalizerMode = EqualizerMode.Disabled
-	private val scope = CoroutineScope(Dispatchers.Default)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 	private var currentAudioSessionId = C.AUDIO_SESSION_ID_UNSET
 	private var equalizer: Equalizer? = null
 
@@ -46,8 +48,9 @@ class ExoEqualizerManager(
 
 			this.equalizer = equalizer
 
-			val bandLowerRange = equalizer.bandLevelRange.firstOrNull()?.toFloat() ?: -1500f
-			val bandUpperRange = equalizer.bandLevelRange.lastOrNull()?.toFloat() ?: 1500f
+			val range = equalizer.bandLevelRange
+			val bandLowerRange = range.firstOrNull()?.toFloat() ?: -1500f
+			val bandUpperRange = range.lastOrNull()?.toFloat() ?: 1500f
 			val bandCount = equalizer.numberOfBands.toInt()
 
 			scope.launch {
@@ -70,14 +73,10 @@ class ExoEqualizerManager(
 		val equalizer = this.equalizer ?: return
 		val config = equalizerManager.config.value
 		try {
-			// reset all band levels first in case an item in
-			// config.bandLevels was removed (e.g. user presses
-			// reset in the equalizer settings)
-			repeat(equalizer.numberOfBands.toInt()) { band ->
-				equalizer.setBandLevel(band.toShort(), 0)
-			}
-			config.bandLevels.forEach { (band, level) ->
-				equalizer.setBandLevel(band.toShort(), level.toInt().toShort())
+			val bands = equalizer.numberOfBands.toInt()
+			for (band in 0 until bands) {
+				val level = config.bandLevels[band]?.toInt()?.toShort() ?: 0
+				equalizer.setBandLevel(band.toShort(), level)
 			}
 		} catch (ex: Exception) {
 			Logger.e("ExoEqualizerManager", "error while setting eq band levels", ex)
@@ -140,5 +139,10 @@ class ExoEqualizerManager(
 		this.equalizer?.release()
 		this.equalizer = null
 		closeAudioEffectSession()
+	}
+
+	fun release() {
+		releaseEqualizer()
+		scope.cancel()
 	}
 }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import ncan.skald.domain.parser.LogLineParser
 
 class LogManager {
@@ -20,16 +21,21 @@ class LogManager {
 
 	fun logFlow() = flow {
 		val process = Runtime.getRuntime().exec(arrayOf("logcat", "--format=tag"))
-		val reader = process.inputStream.bufferedReader()
-		var id = 0
-
-		while (currentCoroutineContext().isActive) {
-			val nextLine = reader.readLine() ?: break
-			val parsedLine = LogLineParser.parseString(nextLine, id++)
-			emit(parsedLine)
+		val completionHandle = currentCoroutineContext().job.invokeOnCompletion {
+			process.destroy()
 		}
-
-		reader.close()
-		process.destroy()
+		try {
+			process.inputStream.bufferedReader().use { reader ->
+				var id = 0
+				while (currentCoroutineContext().isActive) {
+					val nextLine = reader.readLine() ?: break
+					val parsedLine = LogLineParser.parseString(nextLine, id++)
+					emit(parsedLine)
+				}
+			}
+		} finally {
+			completionHandle.dispose()
+			process.destroy()
+		}
 	}.flowOn(Dispatchers.IO)
 }

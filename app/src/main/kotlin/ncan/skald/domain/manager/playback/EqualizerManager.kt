@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.SerializationException
@@ -29,19 +30,26 @@ class EqualizerManager(
 	private val json = Json
 	private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-	val config = preferenceStateFlow {
-		return@preferenceStateFlow try {
-			json.decodeFromString<EqualizerConfig>(
-				it[KEY_CONFIG] ?: return@preferenceStateFlow EqualizerConfig()
-			)
-		} catch (ex: SerializationException) {
-			Logger.e("EqualizerManager", "failed to deserialise config", ex)
-			EqualizerConfig()
-		} catch (ex: Exception) {
-			Logger.e("EqualizerManager", "failed to read config", ex)
-			EqualizerConfig()
+	val config: StateFlow<EqualizerConfig> = preferences.data
+		.map { it[KEY_CONFIG] }
+		.distinctUntilChanged()
+		.map { raw ->
+			if (raw == null) return@map EqualizerConfig()
+			try {
+				json.decodeFromString<EqualizerConfig>(raw)
+			} catch (ex: SerializationException) {
+				Logger.e("EqualizerManager", "failed to deserialise config", ex)
+				EqualizerConfig()
+			} catch (ex: Exception) {
+				Logger.e("EqualizerManager", "failed to read config", ex)
+				EqualizerConfig()
+			}
 		}
-	}
+		.stateIn(
+			scope = scope,
+			started = SharingStarted.Eagerly,
+			initialValue = EqualizerConfig()
+		)
 
 	suspend fun setConfig(value: EqualizerConfig) {
 		try {

@@ -35,10 +35,9 @@ class SkaldDataSource(
 	private val streamCacheManager: StreamCacheManager,
 	private val preferenceManager: PreferenceManager,
 	private val connectivityManager: ConnectivityManager,
-	upstreamFactoryProvider: () -> DataSource.Factory
+	private val upstreamFactory: DataSource.Factory,
+	private val sharedCacheDataSourceFactory: Lazy<CacheDataSource.Factory>
 ) : BaseDataSource(true) {
-	private val upstreamFactory = DataSource.Factory { upstreamFactoryProvider().createDataSource() }
-
 	val ttlLruCache
 		get() = sessionManager.ttlLruCache
 
@@ -50,6 +49,14 @@ class SkaldDataSource(
 		private val connectivityManager: ConnectivityManager,
 		private val upstreamFactoryProvider: () -> DataSource.Factory
 	) : DataSource.Factory {
+		private val upstreamFactory = DataSource.Factory { upstreamFactoryProvider().createDataSource() }
+		private val cacheDataSourceFactory = lazy {
+			CacheDataSource.Factory()
+				.setCache(streamCacheManager.cache)
+				.setUpstreamDataSourceFactory(upstreamFactory)
+				.setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+		}
+
 		override fun createDataSource(): DataSource {
 			return SkaldDataSource(
 				downloadManager,
@@ -57,7 +64,8 @@ class SkaldDataSource(
 				streamCacheManager,
 				preferenceManager,
 				connectivityManager,
-				upstreamFactoryProvider
+				upstreamFactory,
+				cacheDataSourceFactory
 			)
 		}
 	}
@@ -97,13 +105,6 @@ class SkaldDataSource(
 		}
 	}
 
-	private val cacheDataSourceFactory by lazy {
-		CacheDataSource.Factory()
-			.setCache(streamCacheManager.cache)
-			.setUpstreamDataSourceFactory(upstreamFactory)
-			.setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-	}
-
 	private var wrappedDataSource: DataSource? = null
 	private var currentUri: Uri? = null
 	private var songId: String? = null
@@ -126,18 +127,29 @@ class SkaldDataSource(
 
 		var cacheKey: String? = null
 
-		val targetUri = songId?.let {
-			runBlocking {
-				withContext(Dispatchers.IO) {
-					val localPath = downloadManager.getDownloadedFilePath(it)
-					if (localPath != null) {
-						Uri.fromFile(File(localPath))
-					} else {
-						val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
-						if (!isTranscode) {
-							cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
+		val targetUri = songId?.let { id ->
+			val inMemoryPath = downloadManager.downloadedSongs.value[id]
+			if (inMemoryPath != null) {
+				Uri.fromFile(File(inMemoryPath))
+			} else {
+				val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
+				if (!isTranscode) {
+					cacheKey = streamCacheManager.keyFor(id, bitrateKbps, format)
+				}
+				val streamCacheKey = "$id|$bitrateKbps|${format.orEmpty()}"
+				val cachedUrl = ttlLruCache.get(streamCacheKey)
+				if (cachedUrl != null) {
+					cachedUrl.toUri().withTimeOffset(timeOffsetSeconds)
+				} else {
+					runBlocking {
+						val localPath = downloadManager.getDownloadedFilePath(id)
+						if (localPath != null) {
+							cacheKey = null
+							Uri.fromFile(File(localPath))
+						} else {
+							resolveStreamUrl(id, bitrateKbps, format, streamCacheKey)
+								.withTimeOffset(timeOffsetSeconds)
 						}
-						resolveStreamUrl(it).withTimeOffset(timeOffsetSeconds)
 					}
 				}
 			}
@@ -153,7 +165,7 @@ class SkaldDataSource(
 
 		val source = when {
 			targetUri.scheme == "file" || targetUri.scheme == "content" -> FileDataSource()
-			cacheKey != null -> cacheDataSourceFactory.createDataSource()
+			cacheKey != null -> sharedCacheDataSourceFactory.value.createDataSource()
 			else -> upstreamFactory.createDataSource()
 		}
 
@@ -191,9 +203,12 @@ class SkaldDataSource(
 		}
 	}
 
-	private suspend fun resolveStreamUrl(id: String): Uri {
-		val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
-		val cacheKey = "$id|$bitrateKbps|${format.orEmpty()}"
+	private suspend fun resolveStreamUrl(
+		id: String,
+		bitrateKbps: Int,
+		format: String?,
+		cacheKey: String
+	): Uri {
 		val cachedStreamUrl = ttlLruCache.get(cacheKey)
 
 		if (cachedStreamUrl != null) {

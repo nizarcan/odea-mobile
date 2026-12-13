@@ -157,14 +157,14 @@ class AudiobookProgressExoListener(
 	private fun notifyChapterIfChanged() {
 		if (chapters.isEmpty()) return
 
-		val items = tracks
-		if (items.isEmpty()) return
+		val durations = trackDurations
+		if (durations.isEmpty()) return
 
 		val trackIndex = currentTrackIndex()
 		if (trackIndex < 0) return
 
 		val position = mapTrackPositionToBook(
-			trackDurations = items.map { it.duration },
+			trackDurations = durations,
 			trackIndex = trackIndex,
 			offsetInTrack = player.currentPosition.coerceAtLeast(0L).milliseconds
 		)
@@ -175,9 +175,13 @@ class AudiobookProgressExoListener(
 		onChapterChanged(chapters.getOrNull(chapterIndex))
 	}
 
+	@Volatile
+	private var trackDurations: List<Duration> = emptyList()
+
 	private fun beginBook(albumId: String) {
 		bookAlbumId = albumId
 		tracks = emptyList()
+		trackDurations = emptyList()
 		sessionId = null
 		timeListenedMs = 0L
 		snapshot = PositionSnapshot()
@@ -190,9 +194,11 @@ class AudiobookProgressExoListener(
 			val book = runCatching { chapterRepository.book(albumId) }.getOrNull()
 
 			if (bookAlbumId == albumId) {
-				tracks = book?.tracks.orEmpty().map {
+				val loadedTracks = book?.tracks.orEmpty().map {
 					TrackRef(songId = it.songId, duration = it.duration)
 				}
+				tracks = loadedTracks
+				trackDurations = loadedTracks.map { it.duration }
 				chapters = book?.chapters.orEmpty()
 
 				mainScope.launch {
@@ -652,6 +658,10 @@ class AudiobookProgressExoListener(
 		released = true
 
 		stopTicker()
+		trackLoadJob?.cancel()
+		trackLoadJob = null
+		sessionStartJob?.cancel()
+		sessionStartJob = null
 		captureSnapshot()
 		emit(Kind.CLOSE)
 		samples.close()
