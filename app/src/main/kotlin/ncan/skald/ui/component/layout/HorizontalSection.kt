@@ -39,13 +39,14 @@ fun <T : Any> LazyGridScope.horizontalSection(
 	title: Int,
 	destination: NavKey,
 	state: LazyPagingItems<T>,
+	key: ((T) -> Any)? = null,
 	itemContent: @Composable LazyItemScope.(T) -> Unit,
 ) {
 	if (state.itemCount == 0) return
 
 	header(title, destination = destination, active = seeAll)
 
-	item(span = { GridItemSpan(maxLineSpan) }) {
+	item(key = "section_$title", contentType = "horizontal_section", span = { GridItemSpan(maxLineSpan) }) {
 		LazyRow(
 			modifier = Modifier
 				.animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
@@ -57,7 +58,10 @@ fun <T : Any> LazyGridScope.horizontalSection(
 					ArtGridPlaceholder(Modifier.width(150.dp))
 				}
 			} else {
-				items(state.itemCount) { index ->
+				items(
+					count = state.itemCount,
+					key = if (key != null) { index -> state.peek(index)?.let(key) ?: index } else null
+				) { index ->
 					val item = state[index] ?: return@items
 
 					itemContent(item)
@@ -72,20 +76,24 @@ fun <T : Any> LazyGridScope.horizontalSection(
 	title: Int,
 	destination: NavKey,
 	state: List<T>,
+	key: ((T) -> Any)? = null,
 	itemContent: @Composable LazyItemScope.(T) -> Unit,
 ) {
 	if (state.isEmpty()) return
 
 	header(title, destination = destination, active = seeAll)
 
-	item(span = { GridItemSpan(maxLineSpan) }) {
+	item(key = "section_$title", contentType = "horizontal_section", span = { GridItemSpan(maxLineSpan) }) {
 		LazyRow(
 			modifier = Modifier
 				.animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			contentPadding = PaddingValues(horizontal = 16.dp)
 		) {
-			items(state.size) { index ->
+			items(
+				count = state.size,
+				key = if (key != null) { index -> key(state[index]) } else null
+			) { index ->
 				itemContent(state[index])
 			}
 		}
@@ -149,20 +157,24 @@ fun LazyGridScope.header(title: String) {
 fun <T : Any> LazyGridScope.horizontalSection(
 	title: String,
 	state: List<T>,
+	key: ((T) -> Any)? = null,
 	itemContent: @Composable LazyItemScope.(T) -> Unit,
 ) {
 	if (state.isEmpty()) return
 
 	header(title)
 
-	item(span = { GridItemSpan(maxLineSpan) }) {
+	item(key = "section_$title", contentType = "horizontal_section", span = { GridItemSpan(maxLineSpan) }) {
 		LazyRow(
 			modifier = Modifier
 				.animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			contentPadding = PaddingValues(horizontal = 16.dp)
 		) {
-			items(state.size) { index ->
+			items(
+				count = state.size,
+				key = if (key != null) { index -> key(state[index]) } else null
+			) { index ->
 				itemContent(state[index])
 			}
 		}

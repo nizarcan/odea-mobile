@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -43,23 +44,28 @@ fun BottomBar(
 	val backStack = LocalNavStack.current
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val isAudiobookServer = sessionManager.audiobooks != null
-	val musicTabs = (state.data ?: NavbarConfig.default).tabs.filter { tab -> tab.visible }.map { tab ->
-		when (tab.id) {
-			NavbarTab.Id.LIBRARY -> NavigationTab.LIBRARY
-			NavbarTab.Id.ALBUMS -> NavigationTab.ALBUMS
-			NavbarTab.Id.PLAYLISTS -> NavigationTab.PLAYLISTS
-			NavbarTab.Id.ARTISTS -> NavigationTab.ARTISTS
-			NavbarTab.Id.SEARCH -> NavigationTab.SEARCH
-			NavbarTab.Id.GENRES -> NavigationTab.GENRES
-			NavbarTab.Id.SONGS -> NavigationTab.SONGS
-			NavbarTab.Id.RADIOS -> NavigationTab.RADIOS
-			NavbarTab.Id.STATISTICS -> NavigationTab.STATISTICS
+	val navbarTabs = (state.data ?: NavbarConfig.default).tabs
+	val tabs: List<ShellTab> = remember(isAudiobookServer, navbarTabs) {
+		if (isAudiobookServer) {
+			audiobookTabs
+		} else {
+			navbarTabs
+				.filter { tab -> tab.visible }
+				.map { tab ->
+					val navTab = when (tab.id) {
+						NavbarTab.Id.LIBRARY -> NavigationTab.LIBRARY
+						NavbarTab.Id.ALBUMS -> NavigationTab.ALBUMS
+						NavbarTab.Id.PLAYLISTS -> NavigationTab.PLAYLISTS
+						NavbarTab.Id.ARTISTS -> NavigationTab.ARTISTS
+						NavbarTab.Id.SEARCH -> NavigationTab.SEARCH
+						NavbarTab.Id.GENRES -> NavigationTab.GENRES
+						NavbarTab.Id.SONGS -> NavigationTab.SONGS
+						NavbarTab.Id.RADIOS -> NavigationTab.RADIOS
+						NavbarTab.Id.STATISTICS -> NavigationTab.STATISTICS
+					}
+					ShellTab(navTab.destination, navTab.iconFilled, navTab.iconOutlined, navTab.label)
+				}
 		}
-	}
-	val tabs: List<ShellTab> = if (isAudiobookServer) {
-		audiobookTabs
-	} else {
-		musicTabs.map { ShellTab(it.destination, it.iconFilled, it.iconOutlined, it.label) }
 	}
 
 	val onTabSelected = { destination: Screen ->

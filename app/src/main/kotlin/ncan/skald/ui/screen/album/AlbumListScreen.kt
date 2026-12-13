@@ -188,7 +188,7 @@ fun AlbumListScreen(
 
 							var albumOffset = 0
 							letterCounts.forEach { lc ->
-								stickyHeader {
+								stickyHeader(key = "header_${lc.letter}", contentType = "header") {
 									Row(
 										modifier = Modifier
 											.background(MaterialTheme.colorScheme.surface)
@@ -202,7 +202,16 @@ fun AlbumListScreen(
 									}
 								}
 								val startAlbumIndex = albumOffset
-								items(lc.count) { i ->
+								items(
+									count = lc.count,
+									key = { i ->
+										val idx = startAlbumIndex + i
+										if (idx < lazyPagingItems.itemCount) {
+											lazyPagingItems.peek(idx)?.id ?: "album_$idx"
+										} else "album_$idx"
+									},
+									contentType = { selectedViewMode }
+								) { i ->
 									val albumIndex = startAlbumIndex + i
 									if (albumIndex >= lazyPagingItems.itemCount) return@items
 									val album = lazyPagingItems[albumIndex] ?: return@items

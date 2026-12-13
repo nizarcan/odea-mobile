@@ -17,11 +17,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import ncan.skald.database.dao.AlbumDao
+import ncan.skald.database.mapper.toDomainModel
 import ncan.skald.domain.manager.session.connectivity.ReachabilityFlow
+import ncan.skald.domain.model.DomainAlbum
+import ncan.skald.domain.model.DomainArtist
 import ncan.skald.domain.model.DomainSong
+import ncan.skald.domain.repository.AlbumRepository
+import ncan.skald.domain.repository.ArtistRepository
 import ncan.skald.domain.repository.SearchRepository
 import ncan.skald.domain.repository.SongRepository
+import ncan.skald.playback.PlayerRepository
 import ncan.skald.ui.core.UiState
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -29,6 +37,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class SearchViewModel(
 	private val repository: SearchRepository,
 	private val songRepository: SongRepository,
+	private val albumRepository: AlbumRepository,
+	private val artistRepository: ArtistRepository,
+	private val albumDao: AlbumDao,
 	reachability: ReachabilityFlow
 ) : ViewModel() {
 	val searchState: StateFlow<UiState<List<Any>>>
@@ -45,6 +56,21 @@ class SearchViewModel(
 
 	val selectedSongRating: StateFlow<Int>
 		field = MutableStateFlow(0)
+
+	val selectedAlbum: StateFlow<DomainAlbum?>
+		field = MutableStateFlow(null)
+
+	val selectedAlbumIsStarred: StateFlow<Boolean>
+		field = MutableStateFlow(false)
+
+	val selectedAlbumRating: StateFlow<Int>
+		field = MutableStateFlow(0)
+
+	val selectedArtist: StateFlow<DomainArtist?>
+		field = MutableStateFlow(null)
+
+	val selectedArtistIsStarred: StateFlow<Boolean>
+		field = MutableStateFlow(false)
 
 	val searchQuery = TextFieldState()
 
@@ -124,5 +150,76 @@ class SearchViewModel(
 
 	fun clearSelectedSong() {
 		selectedSong.value = null
+	}
+
+	fun selectAlbum(album: DomainAlbum) {
+		viewModelScope.launch {
+			selectedAlbum.value = album
+			selectedAlbumIsStarred.value = albumRepository.isAlbumStarred(album.id)
+			selectedAlbumRating.value = albumRepository.getAlbumRating(album.id)
+		}
+	}
+
+	fun clearSelectedAlbum() {
+		selectedAlbum.value = null
+	}
+
+	fun starSelectedAlbum(starred: Boolean) {
+		viewModelScope.launch {
+			val selection = selectedAlbum.value ?: return@launch
+			runCatching {
+				if (starred) albumRepository.starAlbum(selection.id)
+				else albumRepository.unstarAlbum(selection.id)
+				selectedAlbumIsStarred.value = starred
+			}
+		}
+	}
+
+	fun rateSelectedAlbum(rating: Int) {
+		viewModelScope.launch {
+			val selection = selectedAlbum.value ?: return@launch
+			runCatching {
+				albumRepository.rateAlbum(selection.id, rating)
+				selectedAlbumRating.value = rating
+			}
+		}
+	}
+
+	fun selectArtist(artist: DomainArtist) {
+		viewModelScope.launch {
+			selectedArtist.value = artist
+			selectedArtistIsStarred.value = artistRepository.isArtistStarred(artist.id)
+		}
+	}
+
+	fun clearSelectedArtist() {
+		selectedArtist.value = null
+	}
+
+	fun starSelectedArtist(starred: Boolean) {
+		viewModelScope.launch {
+			val selection = selectedArtist.value ?: return@launch
+			runCatching {
+				if (starred) artistRepository.starArtist(selection.id)
+				else artistRepository.unstarArtist(selection.id)
+				selectedArtistIsStarred.value = starred
+			}
+		}
+	}
+
+	fun playSelectedArtistAlbumsNext(player: PlayerRepository) {
+		viewModelScope.launch {
+			val selection = selectedArtist.value ?: return@launch
+			val albums = albumDao.getAlbumsByArtist(selection.id).firstOrNull().orEmpty()
+			albums.forEach { player.playNext(it.toDomainModel()) }
+		}
+	}
+
+	fun addSelectedArtistAlbumsToQueue(player: PlayerRepository) {
+		viewModelScope.launch {
+			val selection = selectedArtist.value ?: return@launch
+			val albums = albumDao.getAlbumsByArtist(selection.id).firstOrNull().orEmpty()
+			albums.forEach { player.appendQueue(it.toDomainModel()) }
+		}
 	}
 }

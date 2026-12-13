@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -107,13 +108,15 @@ fun LibraryScreen() {
 
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+	var wasSyncing by remember { mutableStateOf(syncState.isSyncing) }
 	LaunchedEffect(syncState.isSyncing) {
-		if (!syncState.isSyncing) {
+		if (wasSyncing && !syncState.isSyncing) {
 			albumsViewModel.refreshAlbums(false)
 			playlistsViewModel.refreshPlaylists(false)
 			artistsViewModel.refreshArtists(false)
 			genresViewModel.refreshGenres(false)
 		}
+		wasSyncing = syncState.isSyncing
 	}
 
 	val gridState = rememberLazyGridState()

@@ -64,10 +64,15 @@ class AlbumListViewModel(
 			selectedFilters.value
 		).cachedIn(viewModelScope)
 		letterCountsJob?.cancel()
-		letterCountsJob = viewModelScope.launch {
-			repository.getAlbumLetterCounts(selectedReversed.value, selectedFilters.value).collect {
-				letterCounts.value = it
+		if (listType.value == DomainAlbumListType.AlphabeticalByName) {
+			letterCountsJob = viewModelScope.launch {
+				repository.getAlbumLetterCounts(selectedReversed.value, selectedFilters.value).collect {
+					letterCounts.value = it
+				}
 			}
+		} else {
+			letterCountsJob = null
+			letterCounts.value = emptyList()
 		}
 	}
 

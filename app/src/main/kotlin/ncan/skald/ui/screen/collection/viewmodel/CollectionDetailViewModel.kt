@@ -13,6 +13,7 @@ import androidx.paging.cachedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -73,9 +74,12 @@ class CollectionDetailViewModel(
 		.cachedIn(viewModelScope)
 
 	val otherAlbums = uiState
-		.map { state -> (state.data?.collection as? DomainAlbum) }
-		.flatMapLatest { album ->
-			album?.let { repository.getOtherAlbums(it.artistId, it.id) } ?: emptyFlow()
+		.map { state ->
+			(state.data?.collection as? DomainAlbum)?.let { it.artistId to it.id }
+		}
+		.distinctUntilChanged()
+		.flatMapLatest { pair ->
+			pair?.let { (artistId, albumId) -> repository.getOtherAlbums(artistId, albumId) } ?: emptyFlow()
 		}
 		.stateIn(
 			scope = viewModelScope,

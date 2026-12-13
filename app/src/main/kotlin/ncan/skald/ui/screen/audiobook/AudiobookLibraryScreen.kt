@@ -164,15 +164,20 @@ fun AudiobookLibraryScreen() {
 			}
 
 			when (tabs[tabIndex]) {
-				LibraryTab.Books -> BooksGrid(
-					modifier = Modifier.weight(1f),
-					gridState = booksGridState,
-					contentPadding = innerPadding.withoutTop(),
-					books = sortBooks(filterBooks(books, filter), sort),
-					filter = filter,
-					onFilter = { filter = it },
-					onBookClick = openBook
-				)
+				LibraryTab.Books -> {
+					val visibleBooks = remember(books, filter, sort) {
+						sortBooks(filterBooks(books, filter), sort)
+					}
+					BooksGrid(
+						modifier = Modifier.weight(1f),
+						gridState = booksGridState,
+						contentPadding = innerPadding.withoutTop(),
+						books = visibleBooks,
+						filter = filter,
+						onFilter = { filter = it },
+						onBookClick = openBook
+					)
+				}
 
 				LibraryTab.Series -> SeriesGrid(
 					modifier = Modifier.weight(1f),

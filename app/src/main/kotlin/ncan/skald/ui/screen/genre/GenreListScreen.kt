@@ -121,7 +121,11 @@ fun GenreListScreen(
 				columns = GridCells.Fixed(2)
 			) {
 				if (itemCount > 0 && genresLazyItems != null) {
-					items(itemCount) { index ->
+					items(
+						count = itemCount,
+						key = { index -> genresLazyItems.peek(index)?.name ?: index },
+						contentType = { "genre" }
+					) { index ->
 						GenreListScreenCard(
 							genre = genresLazyItems[index] ?: return@items
 						)

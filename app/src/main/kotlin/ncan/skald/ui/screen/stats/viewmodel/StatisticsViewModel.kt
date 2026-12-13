@@ -8,14 +8,12 @@ package ncan.skald.ui.screen.stats.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ncan.skald.database.dao.AlbumDao
@@ -61,16 +59,15 @@ class StatisticsViewModel(
 	private val albumDao: AlbumDao
 ) : ViewModel() {
 
-	val starredSongs: StateFlow<List<DomainSong>> = songDao
-		.getStarredSongs()
-		.map { list -> list.map { song -> song.toDomainModel() } }
-		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+	val starredSongsCount: StateFlow<Int> = songDao
+		.getStarredSongsCount()
+		.distinctUntilChanged()
+		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-	@OptIn(ExperimentalCoroutinesApi::class)
 	val state: StateFlow<StatisticsState> = combine(
-		songDao.getTotalPlayCount().map { it ?: 0 },
-		songDao.getTotalListeningTime().map { (it ?: 0L).milliseconds },
-		songDao.getTopSongs(10).map { songs ->
+		songDao.getTotalPlayCount().map { it ?: 0 }.distinctUntilChanged(),
+		songDao.getTotalListeningTime().map { (it ?: 0L).milliseconds }.distinctUntilChanged(),
+		songDao.getTopSongs(10).distinctUntilChanged().map { songs ->
 			songs.map { song ->
 				SongStats(
 					song = song.toDomainModel(),
@@ -79,30 +76,24 @@ class StatisticsViewModel(
 				)
 			}
 		},
-		songDao.getTopAlbumIds(10).flatMapLatest { ids ->
-			if (ids.isEmpty()) flowOf(emptyList())
-			else flow {
-				val albums = mutableListOf<AlbumStats>()
-				for (id in ids) {
-					val entity = albumDao.getAlbumById(id)
-					val playCount = songDao.getSongsByAlbumId(id).sumOf { it.playCount }
-					val listeningTime = (songDao.getAlbumListeningTime(id).first() ?: 0L).milliseconds
-					entity?.toDomainModel()?.let { albums.add(AlbumStats(it, playCount, listeningTime)) }
+		songDao.getTopAlbumAggregates(10).distinctUntilChanged().map { rows ->
+			if (rows.isEmpty()) return@map emptyList()
+			val albumsById = albumDao.getAlbumEntitiesByIds(rows.map { it.albumId })
+				.associateBy { it.albumId }
+			rows.mapNotNull { row ->
+				albumsById[row.albumId]?.toDomainModel()?.let { album ->
+					AlbumStats(album, row.playCount, row.listeningTimeMs.milliseconds)
 				}
-				emit(albums)
 			}
 		},
-		songDao.getTopArtistIds(10).flatMapLatest { ids ->
-			if (ids.isEmpty()) flowOf(emptyList())
-			else flow {
-				val artists = mutableListOf<ArtistStats>()
-				for (id in ids) {
-					val entity = artistDao.getArtistById(id)
-					val playCount = songDao.getArtistPlayCount(id).first() ?: 0
-					val listeningTime = (songDao.getArtistListeningTime(id).first() ?: 0L).milliseconds
-					entity?.toDomainModel()?.let { artists.add(ArtistStats(it, playCount, listeningTime)) }
+		songDao.getTopArtistAggregates(10).distinctUntilChanged().map { rows ->
+			if (rows.isEmpty()) return@map emptyList()
+			val artistsById = artistDao.getArtistsByIds(rows.map { it.artistId })
+				.associateBy { it.artistId }
+			rows.mapNotNull { row ->
+				artistsById[row.artistId]?.toDomainModel()?.let { artist ->
+					ArtistStats(artist, row.playCount, row.listeningTimeMs.milliseconds)
 				}
-				emit(artists)
 			}
 		}
 	) { total, duration, songs, albums, artists ->
@@ -114,5 +105,7 @@ class StatisticsViewModel(
 			topArtists = artists,
 			isLoading = false
 		)
-	}.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatisticsState())
+	}
+		.flowOn(Dispatchers.IO)
+		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatisticsState())
 }

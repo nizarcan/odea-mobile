@@ -159,7 +159,11 @@ fun RadioListScreen(
 				else Arrangement.spacedBy(12.dp)
 			) {
 				if (itemCount > 0 && lazyPagingItems != null) {
-					items(itemCount) { index ->
+					items(
+						count = itemCount,
+						key = { index -> lazyPagingItems.peek(index)?.id ?: index },
+						contentType = { "radio" }
+					) { index ->
 						val radio = lazyPagingItems[index]
 						if (radio != null) {
 							RadioListScreenCard(

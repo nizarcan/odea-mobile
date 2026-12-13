@@ -46,7 +46,9 @@ fun ChapterSheet(
 	onDismissRequest: () -> Unit
 ) {
 	val listState = rememberLazyListState()
-	val played = remember(chapters, bookPosition) { playedChapters(chapters, bookPosition) }
+	val played = remember(chapters, currentChapterIndex) {
+		playedChapters(chapters, bookPosition)
+	}
 
 	// Open at the current chapter instead of at the top of a 30+ chapter list.
 	LaunchedEffect(currentChapterIndex) {
@@ -74,7 +76,11 @@ fun ChapterSheet(
 				state = listState,
 				verticalArrangement = Arrangement.spacedBy(2.dp)
 			) {
-				itemsIndexed(chapters) { index, chapter ->
+				itemsIndexed(
+					items = chapters,
+					key = { index, chapter -> "${chapter.id}_$index" },
+					contentType = { _, _ -> "chapter" }
+				) { index, chapter ->
 					val isCurrent = index == currentChapterIndex
 					val isPlayed = index in played
 

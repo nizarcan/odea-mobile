@@ -105,7 +105,9 @@ fun GenreDetailScreenContent(
 					.height(gridHeight)
 			) {
 				items(
-					songs.itemCount
+					count = songs.itemCount,
+					key = { index -> songs.peek(index)?.id ?: index },
+					contentType = { "song" }
 				) { index ->
 					val song = songs[index] ?: return@items
 

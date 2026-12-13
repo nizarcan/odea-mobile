@@ -129,7 +129,16 @@ fun ChatScreen() {
 					)
 				}
 			}
-			items(state.data.orEmpty().asReversed()) { message ->
+			val messages = state.data.orEmpty()
+			items(
+				count = messages.size,
+				key = { i ->
+					val msg = messages[messages.lastIndex - i]
+					"${msg.time.toEpochMilliseconds()}_${msg.username}_$i"
+				},
+				contentType = { "chat_message" }
+			) { i ->
+				val message = messages[messages.lastIndex - i]
 				ChatMessageItem(message = message)
 				HorizontalDivider()
 			}

@@ -127,8 +127,9 @@ fun SettingsLogsScreen() {
 				contentPadding = innerPadding
 			) {
 				items(
-					items = lines.toImmutableList(),
-					key = { it.id }
+					items = lines,
+					key = { it.id },
+					contentType = { "log_line" }
 				) { line ->
 					LogLineRow(line = line)
 				}

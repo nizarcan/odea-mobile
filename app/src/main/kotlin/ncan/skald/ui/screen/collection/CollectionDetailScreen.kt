@@ -136,7 +136,7 @@ fun CollectionDetailScreen(
 	val downloadsMap by downloadManager.downloadsBySongId.collectAsStateWithLifecycle()
 	val backStack = LocalNavStack.current
 
-	val titleAlpha by remember {
+	val titleAlphaState = remember {
 		derivedStateOf {
 			if (viewModel.listState.firstVisibleItemIndex >= 1) return@derivedStateOf 1f
 			val height =
@@ -153,6 +153,22 @@ fun CollectionDetailScreen(
 			}
 		}
 	}
+	val sortedAlbum = remember(collection) {
+		(collection as? DomainAlbum)?.let { album ->
+			album.copy(
+				songs = album.songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+			)
+		}
+	}
+	val albumDiscGroups = remember(sortedAlbum) {
+		sortedAlbum?.songs?.groupBy { it.discNumber }.orEmpty()
+	}
+	val albumSongIndexById = remember(sortedAlbum) {
+		sortedAlbum?.songs?.withIndex()?.associate { (i, s) -> s.id to i }.orEmpty()
+	}
+	val sortedOtherAlbums = remember(otherAlbums) {
+		otherAlbums.sortedByDescending { it.playCount }.toImmutableList()
+	}
 	val colorScheme = if (preferenceManager.dynamicTheming) {
 		rememberColorSchemeFromCoverArt(
 			coverArtId = collection?.coverArtId,
@@ -168,7 +184,7 @@ fun CollectionDetailScreen(
 				CollectionDetailScreenTopBar(
 					albumInfo = state.data?.albumInfo,
 					collection = collection,
-					titleAlpha = titleAlpha,
+					titleAlpha = { titleAlphaState.value },
 					onSetShareId = { shareId = it },
 					onUploadCover = {
 						coverPicker.launch(
@@ -217,96 +233,94 @@ fun CollectionDetailScreen(
 				) {
 					if (collection == null) return@LazyColumn
 
-					item {
+					item(key = "heading", contentType = "heading") {
 						CollectionDetailScreenHeadingRow(
 							collection = collection,
-							titleAlpha = 1f - titleAlpha
+							titleAlpha = { 1f - titleAlphaState.value }
 						)
 					}
 
-					item {
+					item(key = "buttons", contentType = "buttons") {
 						CollectionDetailScreenHeadingRowButtons(
 							collection = collection
 						)
 					}
 
-					if (collection is DomainAlbum) {
-						collection.copy(
-							songs = collection.songs.sortedWith(
-								compareBy(
-									{ it.discNumber },
-									{ it.trackNumber }
-								))
-						).let { album ->
-							album.songs.groupBy { it.discNumber }.forEach { group ->
-								val multipleDiscs = album.songs.groupBy { it.discNumber }.size > 1
-								if (group.key != null && multipleDiscs) {
-									item {
-										Row(
-											modifier = Modifier
-												.fillMaxWidth()
-												.padding(horizontal = 16.dp)
-												.padding(
-													top = if (group.key == 1) 0.dp else 12.dp,
-													bottom = 4.dp
-												)
-												.heightIn(min = 32.dp),
-											verticalAlignment = Alignment.CenterVertically
-										) {
-											Icon(
-												imageVector = Icons.Outlined.Album,
-												contentDescription = null,
-												tint = MaterialTheme.colorScheme.onSurfaceVariant,
-												modifier = Modifier.size(20.dp)
+					if (sortedAlbum != null) {
+						val multipleDiscs = albumDiscGroups.size > 1
+						albumDiscGroups.forEach { group ->
+							if (group.key != null && multipleDiscs) {
+								item(key = "disc_${group.key}", contentType = "disc_header") {
+									Row(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(horizontal = 16.dp)
+											.padding(
+												top = if (group.key == 1) 0.dp else 12.dp,
+												bottom = 4.dp
 											)
+											.heightIn(min = 32.dp),
+										verticalAlignment = Alignment.CenterVertically
+									) {
+										Icon(
+											imageVector = Icons.Outlined.Album,
+											contentDescription = null,
+											tint = MaterialTheme.colorScheme.onSurfaceVariant,
+											modifier = Modifier.size(20.dp)
+										)
 
-											Spacer(modifier = Modifier.width(8.dp))
+										Spacer(modifier = Modifier.width(8.dp))
 
-											Text(
-												text = stringResource(
-													R.string.title_disc_number,
-													group.key as Int
-												),
-												style = MaterialTheme.typography.titleMediumEmphasized,
-												fontWeight = FontWeight(600),
-												color = MaterialTheme.colorScheme.onSurfaceVariant
-											)
-										}
+										Text(
+											text = stringResource(
+												R.string.title_disc_number,
+												group.key as Int
+											),
+											style = MaterialTheme.typography.titleMediumEmphasized,
+											fontWeight = FontWeight(600),
+											color = MaterialTheme.colorScheme.onSurfaceVariant
+										)
 									}
 								}
-								itemsIndexed(group.value) { index, song ->
-									val download = downloadsMap[song.id]
-									Box(
-										modifier = Modifier.height(intrinsicSize = IntrinsicSize.Max)
-									) {
-										CollectionDetailScreenSongRow(
-											song = song,
-											index = index,
-											count = group.value.count(),
-											isPlaylist = false,
-											onClick = {
-												player.playNow(
-													collection = album,
-													startIndex = album.songs.indexOf(song)
-												)
-											},
-											onLongClick = {
-												viewModel.selectSong(song, index)
-											},
-											onPlayNext = {
-												player.playNextSingle(song)
-											},
-											onAddToQueue = {
-												player.addToQueueSingle(song)
-											},
-											isStarred = song.starredAt != null,
-											download = download,
-											isOffline = !isReachable,
-											showArtist = song.artists.toSet() != song.albumArtists.toSet()
-										)
-										CollectionDetailScreenSongRowDropdown(
-											expanded = state.data?.selectedSong == song,
-											onDismissRequest = { viewModel.clearSelection() },
+							}
+							itemsIndexed(
+								items = group.value,
+								key = { idx, song -> "${group.key}_${song.id}_$idx" },
+								contentType = { _, _ -> "song" }
+							) { index, song ->
+								val download = downloadsMap[song.id]
+								val showArtist = remember(song.artists, song.albumArtists) {
+									song.artists.toSet() != song.albumArtists.toSet()
+								}
+								Box {
+									CollectionDetailScreenSongRow(
+										song = song,
+										index = index,
+										count = group.value.size,
+										isPlaylist = false,
+										onClick = {
+											player.playNow(
+												collection = sortedAlbum,
+												startIndex = albumSongIndexById[song.id] ?: index
+											)
+										},
+										onLongClick = {
+											viewModel.selectSong(song, index)
+										},
+										onPlayNext = {
+											player.playNextSingle(song)
+										},
+										onAddToQueue = {
+											player.addToQueueSingle(song)
+										},
+										isStarred = song.starredAt != null,
+										download = download,
+										isOffline = !isReachable,
+										showArtist = showArtist
+									)
+									CollectionDetailScreenSongRowDropdown(
+										expanded = state.data?.selectedSong == song,
+										onDismissRequest = { viewModel.clearSelection() },
 											onRemoveStar = { viewModel.unstarSelectedSong() },
 											onAddStar = { viewModel.starSelectedSong() },
 											onShare = { shareId = song.id },
@@ -327,8 +341,7 @@ fun CollectionDetailScreen(
 									}
 								}
 							}
-						}
-					} else {
+						} else {
 						items(
 							count = pagedPlaylistSongs.itemCount,
 							key = { index -> "${collection.id}_$index" }
@@ -414,8 +427,7 @@ fun CollectionDetailScreen(
 									title_more_by_artist,
 									formatArgs = arrayOf(artistName)
 								),
-								items = otherAlbums.sortedByDescending { it.playCount }
-									.toImmutableList()
+								items = sortedOtherAlbums
 							) { album ->
 								ArtCarouselItem(
 									coverArtId = album.coverArtId,

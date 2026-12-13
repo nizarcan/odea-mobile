@@ -116,7 +116,7 @@ fun ArtistListScreenContent(
 				if (selectedSorting == DomainArtistListType.AlphabeticalByName) {
 					var artistOffset = 0
 					letterCounts.forEach { lc ->
-						stickyHeader {
+						stickyHeader(key = "header_${lc.letter}", contentType = "header") {
 							Row(
 								modifier = Modifier
 									.background(MaterialTheme.colorScheme.surface)
@@ -130,7 +130,16 @@ fun ArtistListScreenContent(
 							}
 						}
 						val startArtistIndex = artistOffset
-						items(lc.count) { i ->
+						items(
+							count = lc.count,
+							key = { i ->
+								val idx = startArtistIndex + i
+								if (idx < artists.itemCount) {
+									artists.peek(idx)?.id ?: "artist_$idx"
+								} else "artist_$idx"
+							},
+							contentType = { selectedViewMode }
+						) { i ->
 							val artistIndex = startArtistIndex + i
 							if (artistIndex >= artists.itemCount) return@items
 							val artist = artists[artistIndex] ?: return@items

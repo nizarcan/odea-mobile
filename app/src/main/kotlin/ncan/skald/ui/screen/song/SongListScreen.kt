@@ -167,7 +167,11 @@ fun SongListScreen(
 				state = listState
 			) {
 				if (itemCount > 0 && lazyPagingItems != null) {
-					items(itemCount) { index ->
+					items(
+						count = itemCount,
+						key = { index -> lazyPagingItems.peek(index)?.id ?: index },
+						contentType = { "song" }
+					) { index ->
 						val song = lazyPagingItems[index] ?: return@items
 
 						val download = downloadsMap[song.id]

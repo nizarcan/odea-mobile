@@ -100,7 +100,11 @@ fun ShareListScreen() {
 						is UiState.Success -> {
 							val items = stateValue.data.items ?: return@LazyVerticalGrid
 
-							items(items) { share ->
+							items(
+								items = items,
+								key = { it.id },
+								contentType = { "share" }
+							) { share ->
 								ShareListScreenItem(
 									modifier = Modifier.animateItem(fadeInSpec = null),
 									share = share,

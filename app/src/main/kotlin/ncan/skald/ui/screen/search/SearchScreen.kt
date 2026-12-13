@@ -109,16 +109,11 @@ fun SearchScreen(
 	val selectedSong by viewModel.selectedSong.collectAsStateWithLifecycle()
 	val selectedSongIsStarred by viewModel.selectedSongIsStarred.collectAsStateWithLifecycle()
 	val selectedSongRating by viewModel.selectedSongRating.collectAsStateWithLifecycle()
-
-	val artistListViewModel = koinViewModel<ArtistListViewModel> {
-		parametersOf(DomainArtistListType.AlphabeticalByName)
-	}
-	val artistListSelection by artistListViewModel.uiState.collectAsStateWithLifecycle()
-
-	val albumListViewModel = koinViewModel<AlbumListViewModel> {
-		parametersOf(DomainAlbumListType.AlphabeticalByName)
-	}
-	val albumListSelection by albumListViewModel.uiState.collectAsStateWithLifecycle()
+	val selectedAlbum by viewModel.selectedAlbum.collectAsStateWithLifecycle()
+	val selectedAlbumIsStarred by viewModel.selectedAlbumIsStarred.collectAsStateWithLifecycle()
+	val selectedAlbumRating by viewModel.selectedAlbumRating.collectAsStateWithLifecycle()
+	val selectedArtist by viewModel.selectedArtist.collectAsStateWithLifecycle()
+	val selectedArtistIsStarred by viewModel.selectedArtistIsStarred.collectAsStateWithLifecycle()
 
 	val query = viewModel.searchQuery
 	val state by viewModel.searchState.collectAsStateWithLifecycle()
@@ -190,12 +185,15 @@ fun SearchScreen(
 				is UiState.Success -> {
 					val results = uiState.data
 					val showAll = selectedCategory == SearchCategory.ALL
-					val albums =
+					val albums = remember(results, selectedCategory) {
 						if (showAll || selectedCategory == SearchCategory.ALBUMS) results.filterIsInstance<DomainAlbum>() else emptyList()
-					val artists =
+					}
+					val artists = remember(results, selectedCategory) {
 						if (showAll || selectedCategory == SearchCategory.ARTISTS) results.filterIsInstance<DomainArtist>() else emptyList()
-					val songs =
+					}
+					val songs = remember(results, selectedCategory) {
 						if (showAll || selectedCategory == SearchCategory.SONGS) results.filterIsInstance<DomainSong>() else emptyList()
+					}
 
 					if (query.text.isNotBlank() && albums.isEmpty() && artists.isEmpty() && songs.isEmpty()) {
 						ContentUnavailable(
@@ -212,7 +210,7 @@ fun SearchScreen(
 					) {
 						if (query.text.isNotBlank()) {
 							if (songs.isNotEmpty()) {
-								item(span = { GridItemSpan(maxLineSpan) }) {
+								item(key = "songs_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
 									Text(
 										stringResource(R.string.title_songs),
 										style = MaterialTheme.typography.headlineSmall,
@@ -224,7 +222,9 @@ fun SearchScreen(
 								}
 								val displaySongs = if (showAll) songs.take(10) else songs
 								items(
-									displaySongs.size,
+									count = displaySongs.size,
+									key = { "song_${displaySongs[it].id}" },
+									contentType = { "song" },
 									span = { GridItemSpan(maxLineSpan) }
 								) { index ->
 									val song = displaySongs[index]
@@ -278,20 +278,20 @@ fun SearchScreen(
 										.animateItem(fadeInSpec = null)
 										.width(150.dp),
 									album = album,
-									selected = album == albumListSelection.data?.selected,
-									starred = albumListSelection.data?.selected?.starredAt != null,
+									selected = album == selectedAlbum,
+									starred = if (album == selectedAlbum) selectedAlbumIsStarred else album.starredAt != null,
 									onSelect = {
-										albumListViewModel.selected = album
+										viewModel.selectAlbum(album)
 									},
 									onDeselect = {
-										albumListViewModel.selected = null
+										viewModel.clearSelectedAlbum()
 									},
-									onSetStarred = { albumListViewModel.starAlbum(it) },
+									onSetStarred = { viewModel.starSelectedAlbum(it) },
 									onSetShareId = { },
 									onPlayNext = { player.playNext(album as DomainSongCollection) },
 									onAddToQueue = { player.appendQueue(album as DomainSongCollection) },
-									rating = albumListSelection.data?.selected?.userRating ?: 0,
-									onSetRating = { albumListViewModel.setRating(it) }
+									rating = if (album == selectedAlbum) selectedAlbumRating else (album.userRating ?: 0),
+									onSetRating = { viewModel.rateSelectedAlbum(it) }
 								)
 							}
 
@@ -306,23 +306,21 @@ fun SearchScreen(
 										.animateItem(fadeInSpec = null)
 										.width(150.dp),
 									artist = artist,
-									selected = artist == artistListSelection.data?.selected,
+									selected = artist == selectedArtist,
 									selectedArtistAlbums = emptyList(),
-									starred = artistListSelection.data?.selected?.starredAt != null,
-									onSelect = { artistListViewModel.selectArtist(artist) },
-									onDeselect = { artistListViewModel.clearSelection() },
-									onSetStarred = { artistListViewModel.starArtist(it) },
-									onPlayNext = { artistListViewModel.playArtistAlbumsNext(player) },
+									starred = if (artist == selectedArtist) selectedArtistIsStarred else artist.starredAt != null,
+									onSelect = { viewModel.selectArtist(artist) },
+									onDeselect = { viewModel.clearSelectedArtist() },
+									onSetStarred = { viewModel.starSelectedArtist(it) },
+									onPlayNext = { viewModel.playSelectedArtistAlbumsNext(player) },
 									onAddToQueue = {
-										artistListViewModel.addArtistAlbumsToQueue(
-											player
-										)
+										viewModel.addSelectedArtistAlbumsToQueue(player)
 									}
 								)
 							}
 						} else {
 							if (searchHistory.isNotEmpty()) {
-								item(span = { GridItemSpan(maxLineSpan) }) {
+								item(key = "history_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
 									Text(
 										text = stringResource(R.string.action_search_history),
 										style = MaterialTheme.typography.titleMedium,
@@ -334,8 +332,11 @@ fun SearchScreen(
 									)
 								}
 								items(
-									searchHistory.size,
-									span = { GridItemSpan(maxLineSpan) }) { index ->
+									count = searchHistory.size,
+									key = { "history_${searchHistory[it]}" },
+									contentType = { "history" },
+									span = { GridItemSpan(maxLineSpan) }
+								) { index ->
 									val historyItem = searchHistory[index]
 									ListItem(
 										modifier = Modifier.clickable {

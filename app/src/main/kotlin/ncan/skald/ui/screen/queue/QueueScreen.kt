@@ -547,14 +547,15 @@ private class QueueRecyclerAdapter(
 
 		if (draggingPosition != RecyclerView.NO_POSITION) return
 
-		val queueChanged = this.queue != queue
-		val itemStateChanged =
-			this.currentIndex != currentIndex ||
-				this.isPaused != isPaused ||
-				this.isOnline != isOnline ||
+		val previousIndex = this.currentIndex
+		val queueChanged = this.queue !== queue && this.queue != queue
+		val globalFlagsChanged =
+			this.isOnline != isOnline ||
 				this.downloadedSongs != downloadedSongs
+		val playbackFlagsChanged =
+			previousIndex != currentIndex || this.isPaused != isPaused
 
-		shouldScrollToCurrentIndex = this.currentIndex != currentIndex
+		shouldScrollToCurrentIndex = previousIndex != currentIndex
 		this.currentIndex = currentIndex
 		this.isPaused = isPaused
 		this.isOnline = isOnline
@@ -563,57 +564,85 @@ private class QueueRecyclerAdapter(
 		if (queueChanged) {
 			this.queue = queue
 			notifyDataSetChanged()
-		} else if (itemStateChanged) {
+		} else if (globalFlagsChanged) {
 			notifyItemRangeChanged(0, itemCount)
+		} else if (playbackFlagsChanged) {
+			if (previousIndex in queue.indices) notifyItemChanged(previousIndex)
+			if (currentIndex in queue.indices && currentIndex != previousIndex) {
+				notifyItemChanged(currentIndex)
+			}
 		}
 	}
 
 	override fun getItemCount() = if (queue.isEmpty()) 1 else queue.size
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-		val composeView = ComposeView(parent.context)
-		return ViewHolder(composeView)
+		val composeView = ComposeView(parent.context).apply {
+			setViewCompositionStrategy(
+				androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+			)
+		}
+		val holder = ViewHolder(composeView)
+		composeView.setContent {
+			val song = holder.boundSong
+			if (song == null) {
+				ContentUnavailable(label = stringResource(R.string.info_no_queue))
+			} else {
+				val liveIndex = holder.boundIndex.takeIf { it != RecyclerView.NO_POSITION } ?: 0
+				QueueScreenItem(
+					index = liveIndex,
+					count = holder.boundCount,
+					song = song,
+					isPlaying = holder.isPlaying,
+					isSelected = holder.isSelected,
+					isDragging = holder.isItemDragging,
+					onDrag = {
+						onDragStateChanged(true)
+						touchHelper?.startDrag(holder)
+					},
+					onClick = {
+						holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
+							?.let(onPlay)
+					},
+					onRemove = {
+						holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
+							?.let(onRemove)
+					},
+					isOffline = holder.isOffline,
+					isDownloaded = holder.isDownloaded
+				)
+			}
+		}
+		return holder
 	}
 
 	override fun onBindViewHolder(holder: ViewHolder, position: Int) {
 		if (queue.isEmpty()) {
-			holder.view.setContent {
-				ContentUnavailable(label = stringResource(R.string.info_no_queue))
-			}
+			holder.boundSong = null
+			holder.boundIndex = RecyclerView.NO_POSITION
+			holder.boundCount = 0
+			holder.isItemDragging = false
 			return
 		}
-		holder.boundIndex = position
-		holder.isItemDragging = draggingPosition == position
 		val song = queue[position]
-		holder.view.setContent {
-			val liveIndex = holder.boundIndex.takeIf { it != RecyclerView.NO_POSITION } ?: position
-			QueueScreenItem(
-				index = liveIndex,
-				count = queue.size,
-				song = song,
-				isPlaying = currentIndex == liveIndex && !isPaused,
-				isSelected = currentIndex == liveIndex,
-				isDragging = holder.isItemDragging,
-				onDrag = {
-					onDragStateChanged(true)
-					touchHelper?.startDrag(holder)
-				},
-				onClick = {
-					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
-						?.let(onPlay)
-				},
-				onRemove = {
-					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
-						?.let(onRemove)
-				},
-				isOffline = !isOnline,
-				isDownloaded = downloadedSongs.containsKey(song.id)
-			)
-		}
+		holder.boundIndex = position
+		holder.boundCount = queue.size
+		holder.boundSong = song
+		holder.isSelected = currentIndex == position
+		holder.isPlaying = currentIndex == position && !isPaused
+		holder.isOffline = !isOnline
+		holder.isDownloaded = downloadedSongs.containsKey(song.id)
+		holder.isItemDragging = draggingPosition == position
 	}
 
 	class ViewHolder(val view: ComposeView) : RecyclerView.ViewHolder(view) {
 		var boundIndex by mutableIntStateOf(RecyclerView.NO_POSITION)
+		var boundCount by mutableIntStateOf(0)
+		var boundSong by mutableStateOf<QueueSong?>(null)
+		var isSelected by mutableStateOf(false)
+		var isPlaying by mutableStateOf(false)
+		var isOffline by mutableStateOf(false)
+		var isDownloaded by mutableStateOf(false)
 		var isItemDragging by mutableStateOf(false)
 	}
 }

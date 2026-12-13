@@ -215,7 +215,10 @@ fun StarredScreenContent(
 						.fillMaxWidth()
 						.height(gridHeight)
 				) {
-					items(songCount) { index ->
+					items(
+						count = songCount,
+						key = { index -> songs.peek(index)?.id ?: index }
+					) { index ->
 						val song = songs[index] ?: return@items
 
 						val download = downloadsMap[song.id]
@@ -244,9 +247,10 @@ fun StarredScreenContent(
 			}
 			if (albumCount > 0 && albums != null) {
 				ArtCarousel(
-					stringResource(R.string.title_albums),
-					albums.itemSnapshotList.items.toImmutableList(),
-					Screen.AlbumList(true, DomainAlbumListType.AlphabeticalByArtist)
+					title = stringResource(R.string.title_albums),
+					items = albums,
+					destination = Screen.AlbumList(true, DomainAlbumListType.AlphabeticalByArtist),
+					key = { it.id }
 				) { album ->
 					ArtCarouselItem(
 						coverArtId = album.coverArtId,
@@ -277,9 +281,10 @@ fun StarredScreenContent(
 			}
 			if (artistCount == 0 || artists == null) return@Column
 			ArtCarousel(
-				stringResource(R.string.title_artists),
-				artists.itemSnapshotList.items.toImmutableList(),
-				Screen.ArtistList(true, DomainArtistListType.AlphabeticalByName)
+				title = stringResource(R.string.title_artists),
+				items = artists,
+				destination = Screen.ArtistList(true, DomainArtistListType.AlphabeticalByName),
+				key = { it.id }
 			) { artist ->
 				ArtCarouselItem(
 					coverArtId = artist.coverArtId,

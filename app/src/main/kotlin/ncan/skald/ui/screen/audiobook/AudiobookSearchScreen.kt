@@ -85,6 +85,7 @@ fun AudiobookSearchScreen() {
 	val series by seriesRepository.series.collectAsStateWithLifecycle(initialValue = emptyList())
 
 	val query = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState() }
+	var debouncedQuery by remember { mutableStateOf("") }
 	var narratorFilter by rememberSaveable { mutableStateOf<String?>(null) }
 	var result by remember { mutableStateOf<DomainAudiobookSearchResult?>(null) }
 
@@ -93,36 +94,50 @@ fun AudiobookSearchScreen() {
 			.distinctUntilChanged()
 			.collectLatest { text ->
 				if (text.length < 2) {
+					debouncedQuery = ""
 					result = null
 					narratorFilter = null
 					return@collectLatest
 				}
-				delay(300)
+				delay(150)
+				debouncedQuery = text
+				delay(150)
 				result = homeRepository.search(text)
 			}
 	}
 
-	val searchableBooks = books.filter { book ->
-		query.text.isNotBlank() && (
-			book.title.contains(query.text, ignoreCase = true) ||
-				book.authors.any { it.name.contains(query.text, ignoreCase = true) }
-			)
+	val booksById = remember(books) { books.associateBy { it.id } }
+	val allNarrators = remember(books) { books.flatMap { it.narrators }.distinct() }
+
+	val searchableBooks = remember(books, debouncedQuery) {
+		if (debouncedQuery.length < 2) emptyList()
+		else books.filter { book ->
+			book.title.contains(debouncedQuery, ignoreCase = true) ||
+				book.authors.any { it.name.contains(debouncedQuery, ignoreCase = true) }
+		}
 	}
-	val resultBooks = result?.albumIds.orEmpty()
-		.mapNotNull { id -> books.firstOrNull { it.id == id } }
-		.ifEmpty { searchableBooks }
-	val shownBooks = narratorFilter?.let { narrator ->
-		resultBooks.filter { book -> book.narrators.any { it.equals(narrator, ignoreCase = true) } }
-	} ?: resultBooks
-	val shownAuthors = authors.filter {
-		query.text.length >= 2 && it.name.contains(query.text, ignoreCase = true)
+	val resultBooks = remember(result, booksById, searchableBooks) {
+		result?.albumIds.orEmpty()
+			.mapNotNull(booksById::get)
+			.ifEmpty { searchableBooks }
 	}
-	val shownSeries = series.filter {
-		query.text.length >= 2 && it.name.contains(query.text, ignoreCase = true)
+	val shownBooks = remember(resultBooks, narratorFilter) {
+		narratorFilter?.let { narrator ->
+			resultBooks.filter { book -> book.narrators.any { it.equals(narrator, ignoreCase = true) } }
+		} ?: resultBooks
 	}
-	val shownNarrators = books.flatMap { it.narrators }
-		.distinct()
-		.filter { query.text.length >= 2 && it.contains(query.text, ignoreCase = true) }
+	val shownAuthors = remember(authors, debouncedQuery) {
+		if (debouncedQuery.length < 2) emptyList()
+		else authors.filter { it.name.contains(debouncedQuery, ignoreCase = true) }
+	}
+	val shownSeries = remember(series, debouncedQuery) {
+		if (debouncedQuery.length < 2) emptyList()
+		else series.filter { it.name.contains(debouncedQuery, ignoreCase = true) }
+	}
+	val shownNarrators = remember(allNarrators, debouncedQuery) {
+		if (debouncedQuery.length < 2) emptyList()
+		else allNarrators.filter { it.contains(debouncedQuery, ignoreCase = true) }
+	}
 
 	val preferBottomBar =
 		preferenceManager.bottomBarVisibilityMode == BottomBarVisibilityMode.AllScreens
@@ -160,7 +175,7 @@ fun AudiobookSearchScreen() {
 						contentPadding = PaddingValues(horizontal = 16.dp),
 						horizontalArrangement = Arrangement.spacedBy(8.dp)
 					) {
-						items(shownNarrators) { narrator ->
+						items(shownNarrators, key = { it }) { narrator ->
 							FilterChip(
 								selected = narratorFilter == narrator,
 								onClick = {

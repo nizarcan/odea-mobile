@@ -116,12 +116,16 @@ fun AudiobookHomeScreen() {
 		}
 	}
 
-	val inProgress = books
-		.filter { it.hasProgress }
-		.sortedByDescending { it.progress?.lastUpdate }
-	val hero = inProgress.firstOrNull()
-		?: books.filter { it.progress == null }.maxByOrNull { it.addedAt }
-	val alsoInProgress = inProgress.drop(1)
+	val inProgress = remember(books) {
+		books
+			.filter { it.hasProgress }
+			.sortedByDescending { it.progress?.lastUpdate }
+	}
+	val hero = remember(books, inProgress) {
+		inProgress.firstOrNull()
+			?: books.filter { it.progress == null }.maxByOrNull { it.addedAt }
+	}
+	val alsoInProgress = remember(inProgress) { inProgress.drop(1) }
 	val alsoInProgressTitle = stringResource(R.string.audiobook_also_in_progress)
 
 	Scaffold(
@@ -152,13 +156,12 @@ fun AudiobookHomeScreen() {
 		ArtGrid(
 			modifier = Modifier
 				.fillMaxSize()
-				.nestedScroll(scrollBehavior.nestedScrollConnection)
 				.padding(top = innerPadding.calculateTopPadding()),
 			state = gridState,
 			contentPadding = innerPadding.withoutTop()
 		) {
 			hero?.let { book ->
-				item(span = { GridItemSpan(maxLineSpan) }) {
+				item(key = "hero", contentType = "hero", span = { GridItemSpan(maxLineSpan) }) {
 					HeroCard(
 						book = book,
 						modifier = Modifier.padding(vertical = 8.dp),

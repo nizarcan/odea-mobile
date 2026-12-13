@@ -46,6 +46,7 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -239,10 +240,40 @@ fun App() {
 			LocalSizeClass provides sizeClass
 		) {
 			SkaldTheme {
+				val showSideBar by remember(backStack, sizeClass.widthSizeClass) {
+					derivedStateOf {
+						sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium &&
+							Screen.Login !in backStack
+					}
+				}
+				val isAtRoot by remember(backStack) {
+					derivedStateOf { backStack.size == 1 }
+				}
+				val nowPlayingSceneStrategy = remember { NowPlayingSceneStrategy<NavKey>() }
+				val bottomSheetSceneStrategy = remember { BottomSheetSceneStrategy<NavKey>() }
+				val listDetailSceneStrategy = rememberListDetailSceneStrategy<NavKey>()
+				val sceneStrategies = remember(
+					nowPlayingSceneStrategy,
+					bottomSheetSceneStrategy,
+					listDetailSceneStrategy
+				) {
+					listOf(
+						nowPlayingSceneStrategy,
+						bottomSheetSceneStrategy,
+						listDetailSceneStrategy
+					)
+				}
+				val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+				val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+				val entryDecorators = remember(saveableDecorator, viewModelDecorator) {
+					listOf(saveableDecorator, viewModelDecorator)
+				}
+				val navEntryProvider = remember(isAtRoot) {
+					entryProvider(isAtRoot)
+				}
+
 				Row(modifier = Modifier.fillMaxSize()) {
-					if (sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
-						&& Screen.Login !in backStack
-					) {
+					if (showSideBar) {
 						SideBar()
 					}
 					@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -264,28 +295,14 @@ fun App() {
 									WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
 								),
 							backStack = backStack,
-							sceneStrategies = listOf(
-								remember { NowPlayingSceneStrategy() },
-								remember { BottomSheetSceneStrategy() },
-								rememberListDetailSceneStrategy()
-							),
-							entryDecorators = listOf(
-								rememberSaveableStateHolderNavEntryDecorator(),
-
-								// makes it so that ViewModels get destroyed if their
-								// associated screen is removed from the back stack
-								//
-								// this might not always be desirable, so screens that
-								// need to persist pass the account session (a
-								// ViewModelStoreOwner) explicitly
-								rememberViewModelStoreNavEntryDecorator()
-							),
+							sceneStrategies = sceneStrategies,
+							entryDecorators = entryDecorators,
 							onBack = {
 								if (backStack.size >= 2) {
 									backStack.removeLastOrNull()
 								}
 							},
-							entryProvider = entryProvider(backStack),
+							entryProvider = navEntryProvider,
 							sharedTransitionScope = this@SharedTransitionLayout,
 							transitionSpec = {
 								Material3Transitions.SharedXAxisEnterTransition(
@@ -335,11 +352,11 @@ fun App() {
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 private fun entryProvider(
-	backStack: NavBackStack<NavKey>
+	isAtRoot: Boolean
 ): (NavKey) -> (NavEntry<NavKey>) {
 	val fadeSpec = ContentTransform(fadeIn(), fadeOut())
 
-	val navtabMetadata = if (backStack.size == 1)
+	val navtabMetadata = if (isAtRoot)
 		listPane("root")
 			.plus(transitionSpec { fadeSpec })
 			.plus(popTransitionSpec { fadeSpec })

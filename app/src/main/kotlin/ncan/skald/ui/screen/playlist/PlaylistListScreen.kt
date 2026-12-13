@@ -101,8 +101,6 @@ fun PlaylistListScreen(
 
 	var createDialogShown by rememberSaveable { mutableStateOf(false) }
 
-	val gridState = rememberLazyGridState()
-
 	val actions: @Composable RowScope.() -> Unit = {
 		PlaylistListScreenSortButton(
 			nested = nested,
@@ -185,7 +183,7 @@ fun PlaylistListScreen(
 				modifier = if (!nested)
 					Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
 				else Modifier,
-				state = gridState,
+				state = viewModel.gridState,
 				contentPadding = innerPadding.withoutTop(),
 				verticalArrangement = if (itemCount == 0 && !isLoading) {
 					Arrangement.Center
@@ -197,7 +195,11 @@ fun PlaylistListScreen(
 				selectedViewMode = selectedViewMode
 			) {
 				if (itemCount > 0 && lazyPagingItems != null) {
-					items(itemCount) { index ->
+					items(
+						count = itemCount,
+						key = { index -> lazyPagingItems.peek(index)?.id ?: index },
+						contentType = { selectedViewMode }
+					) { index ->
 						val playlist = lazyPagingItems[index] ?: return@items
 
 						if (selectedViewMode == ListViewMode.Grid) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
+import androidx.paging.compose.LazyPagingItems
 import kotlinx.collections.immutable.ImmutableList
 import ncan.skald.R
 import ncan.skald.di.LocalNavStack
@@ -49,6 +50,7 @@ fun <T> ArtCarousel(
 	title: String,
 	items: ImmutableList<T>,
 	destination: NavKey? = null,
+	key: ((T) -> Any)? = null,
 	content: @Composable (item: T) -> Unit
 ) {
 	val backStack = LocalNavStack.current
@@ -88,7 +90,67 @@ fun <T> ArtCarousel(
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				contentPadding = PaddingValues(horizontal = 16.dp)
 			) {
-				items(items) { item ->
+				items(
+					items = items,
+					key = key
+				) { item ->
+					content(item)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+fun <T : Any> ArtCarousel(
+	title: String,
+	items: LazyPagingItems<T>,
+	destination: NavKey? = null,
+	key: ((T) -> Any)? = null,
+	content: @Composable (item: T) -> Unit
+) {
+	val backStack = LocalNavStack.current
+
+	if (items.itemCount > 0) {
+		Column {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 16.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween
+			) {
+				Text(
+					title,
+					style = MaterialTheme.typography.titleMediumEmphasized,
+					fontWeight = FontWeight(600),
+					modifier = Modifier.heightIn(min = 32.dp).padding(top = 12.dp)
+				)
+				if (destination != null) {
+					Text(
+						stringResource(R.string.action_see_all),
+						fontSize = 12.sp,
+						color = MaterialTheme.colorScheme.primary,
+						modifier = Modifier
+							.heightIn(min = 32.dp).padding(top = 12.dp)
+							.clickable(onClick = dropUnlessResumed {
+								backStack.add(destination)
+							})
+					)
+				}
+			}
+			LazyRow(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(top = 16.dp, bottom = 16.dp),
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+				contentPadding = PaddingValues(horizontal = 16.dp)
+			) {
+				items(
+					count = items.itemCount,
+					key = if (key != null) { index -> items.peek(index)?.let(key) ?: index } else null
+				) { index ->
+					val item = items[index] ?: return@items
 					content(item)
 				}
 			}

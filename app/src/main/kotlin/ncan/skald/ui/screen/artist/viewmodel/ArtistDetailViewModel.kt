@@ -6,7 +6,7 @@
 
 package ncan.skald.ui.screen.artist.viewmodel
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -74,7 +74,7 @@ class ArtistDetailViewModel(
 
 	val isReachable = reachability.isReachable
 
-	val scrollState = ScrollState(initial = 0)
+	val listState = LazyListState()
 
 	init {
 		loadArtistData()
@@ -83,60 +83,57 @@ class ArtistDetailViewModel(
 	private fun loadArtistData() {
 		viewModelScope.launch {
 			try {
-				val artistEntity = artistDao.getArtistById(artistId)
-					?: throw Exception("Artist not found in database")
-				val domainArtist = artistEntity.toDomainModel()
+				val (initialState, isStarred) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+					val artistEntity = artistDao.getArtistById(artistId)
+						?: throw Exception("Artist not found in database")
+					val domainArtist = artistEntity.toDomainModel()
 
-				var albumsWithSongs =
-					albumDao.getAlbumsByArtist(artistId).firstOrNull() ?: emptyList()
+					var albumsWithSongs =
+						albumDao.getAlbumsByArtist(artistId).firstOrNull() ?: emptyList()
 
-				if (albumsWithSongs.isEmpty()) {
-					albumsWithSongs =
-						albumDao.getAlbumsByArtistName(domainArtist.name).firstOrNull()
-							?: emptyList()
-				}
+					if (albumsWithSongs.isEmpty()) {
+						albumsWithSongs =
+							albumDao.getAlbumsByArtistName(domainArtist.name).firstOrNull()
+								?: emptyList()
+					}
 
-				val domainAlbums = albumsWithSongs.map { it.toDomainModel() }
-				val mainAlbumIds = domainAlbums.map { it.id }
+					val domainAlbums = albumsWithSongs.map { it.toDomainModel() }
+					val mainAlbumIds = domainAlbums.map { it.id }
 
-				val appearsOnSongs = songRepository.getAppearsOnSongsForArtist(
-					artistId = artistId,
-					artistName = domainArtist.name,
-					excludedAlbumIds = mainAlbumIds
-				)
+					val appearsOnSongs = songRepository.getAppearsOnSongsForArtist(
+						artistId = artistId,
+						artistName = domainArtist.name,
+						excludedAlbumIds = mainAlbumIds
+					)
 
-				val allArtistSongs = (albumsWithSongs.flatMap { it.songs }.map { it.toDomainModel() } + appearsOnSongs)
-					.distinctBy { it.id }
+					val allArtistSongs = (albumsWithSongs.flatMap { it.songs }.map { it.toDomainModel() } + appearsOnSongs)
+						.distinctBy { it.id }
 
-				val domainSongs = allArtistSongs
-					.sortedByDescending { it.playCount }
-					.take(12)
+					val domainSongs = allArtistSongs
+						.sortedByDescending { it.playCount }
+						.take(12)
 
-				val initialSimilarArtists = domainArtist.similarArtistIds.mapNotNull { id ->
-					artistDao.getArtistById(id)?.toDomainModel()
-				}
+					val initialSimilarArtists = loadArtistsPreservingOrder(domainArtist.similarArtistIds)
+					val starredFlag = artistRepository.isArtistStarred(domainArtist.id)
 
-				starred.value = artistRepository.isArtistStarred(domainArtist.id)
-
-				artistState.value = UiState.Success(
 					ArtistState(
 						artist = domainArtist,
 						albums = domainAlbums,
 						topSongs = domainSongs,
 						appearsOnSongs = appearsOnSongs,
 						similarArtists = initialSimilarArtists
-					)
-				)
+					) to starredFlag
+				}
+
+				starred.value = isStarred
+				artistState.value = UiState.Success(initialState)
 
 				repository.fetchArtistMetadata(artistId)
 					.onSuccess { updatedArtist ->
 						val currentState = (artistState.value as? UiState.Success)?.data
 						if (currentState != null) {
-
 							val updatedSimilarArtists =
-								updatedArtist.similarArtistIds.mapNotNull { id ->
-									artistDao.getArtistById(id)?.toDomainModel()
-								}
+								loadArtistsPreservingOrder(updatedArtist.similarArtistIds)
 
 							artistState.value = UiState.Success(
 								currentState.copy(
@@ -153,6 +150,12 @@ class ArtistDetailViewModel(
 				artistState.value = UiState.Error(e)
 			}
 		}
+	}
+
+	private suspend fun loadArtistsPreservingOrder(ids: List<String>): List<DomainArtist> {
+		if (ids.isEmpty()) return emptyList()
+		val byId = artistDao.getArtistsByIds(ids).associateBy { it.artistId }
+		return ids.mapNotNull { id -> byId[id]?.toDomainModel() }
 	}
 
 	fun selectSong(song: DomainSong) {
@@ -195,7 +198,7 @@ class ArtistDetailViewModel(
 			runCatching {
 				selectedSongIsStarred.value = true
 				songRepository.starSong(selection.id)
-				loadArtistData()
+				updateSongStarredInState(selection.id, kotlin.time.Clock.System.now())
 			}
 		}
 	}
@@ -206,9 +209,19 @@ class ArtistDetailViewModel(
 			runCatching {
 				selectedSongIsStarred.value = false
 				songRepository.unstarSong(selection.id)
-				loadArtistData()
+				updateSongStarredInState(selection.id, null)
 			}
 		}
+	}
+
+	private fun updateSongStarredInState(songId: String, starredAt: kotlin.time.Instant?) {
+		val current = (artistState.value as? UiState.Success)?.data ?: return
+		artistState.value = UiState.Success(
+			current.copy(
+				topSongs = current.topSongs.map { if (it.id == songId) it.copy(starredAt = starredAt) else it },
+				appearsOnSongs = current.appearsOnSongs.map { if (it.id == songId) it.copy(starredAt = starredAt) else it }
+			)
+		)
 	}
 
 	fun rateSelectedSong(rating: Int) {

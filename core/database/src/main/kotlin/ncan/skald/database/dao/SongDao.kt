@@ -21,6 +21,18 @@ import ncan.skald.database.entity.SongEntity
 import ncan.skald.util.Logger
 import kotlin.time.Instant
 
+data class AlbumPlayStatsRow(
+	val albumId: String,
+	val playCount: Int,
+	val listeningTimeMs: Long
+)
+
+data class ArtistPlayStatsRow(
+	val artistId: String,
+	val playCount: Int,
+	val listeningTimeMs: Long
+)
+
 @Dao
 interface SongDao {
 	@RawQuery
@@ -78,6 +90,35 @@ interface SongDao {
 
 	@Query("SELECT * FROM SongEntity WHERE starredAt IS NOT NULL")
 	fun getStarredSongs(): Flow<List<SongEntity>>
+
+	@Query("SELECT COUNT(*) FROM SongEntity WHERE starredAt IS NOT NULL")
+	fun getStarredSongsCount(): Flow<Int>
+
+	@Query("""
+		SELECT
+			belongsToAlbumId AS albumId,
+			SUM(playCount) AS playCount,
+			SUM(duration * playCount) AS listeningTimeMs
+		FROM SongEntity
+		WHERE playCount > 0 AND belongsToAlbumId IS NOT NULL
+		GROUP BY belongsToAlbumId
+		ORDER BY listeningTimeMs DESC
+		LIMIT :limit
+	""")
+	fun getTopAlbumAggregates(limit: Int): Flow<List<AlbumPlayStatsRow>>
+
+	@Query("""
+		SELECT
+			artistId AS artistId,
+			SUM(playCount) AS playCount,
+			SUM(duration * playCount) AS listeningTimeMs
+		FROM SongEntity
+		WHERE playCount > 0
+		GROUP BY artistId
+		ORDER BY listeningTimeMs DESC
+		LIMIT :limit
+	""")
+	fun getTopArtistAggregates(limit: Int): Flow<List<ArtistPlayStatsRow>>
 
 	@Query("SELECT belongsToAlbumId FROM SongEntity WHERE playCount > 0 GROUP BY belongsToAlbumId ORDER BY SUM(duration * playCount) DESC LIMIT :limit")
 	fun getTopAlbumIds(limit: Int): Flow<List<String>>

@@ -80,7 +80,7 @@ fun StatisticsScreen(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val viewModel = koinViewModel<StatisticsViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
-	val starredSongs by viewModel.starredSongs.collectAsStateWithLifecycle()
+	val starredSongsCount by viewModel.starredSongsCount.collectAsStateWithLifecycle()
 	val backStack = LocalNavStack.current
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -186,7 +186,7 @@ fun StatisticsScreen(
 							contentColor = contentColor,
 							label = stringResource(R.string.info_starred_songs)
 								.toLowerCase(LocalLocale.current),
-							value = starredSongs.count().toString(),
+							value = starredSongsCount.toString(),
 							icon = {
 								Surface(
 									color = contentColor,

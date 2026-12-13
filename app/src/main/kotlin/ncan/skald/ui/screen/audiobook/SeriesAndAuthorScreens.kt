@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -123,16 +124,16 @@ fun SeriesDetailScreen(seriesId: String) {
 			return@Scaffold
 		}
 
-		val nextUp = nextUpInSeries(value.books, value.id)
-		val started = value.books.count { it.progress != null }
+		val nextUp = remember(value.books, value.id) { nextUpInSeries(value.books, value.id) }
+		val started = remember(value.books) { value.books.count { it.progress != null } }
+		val description = remember(value.description) { htmlToPlainText(value.description) }
 
 		LazyColumn(
 			modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
 			contentPadding = innerPadding.withoutTop() + PaddingValues(bottom = 24.dp)
 		) {
-			item(key = "header") {
+			item(key = "header", contentType = "header") {
 				Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-					val description = htmlToPlainText(value.description)
 					if (description != null) {
 						Text(
 							text = description,
@@ -367,7 +368,7 @@ fun BookAuthorDetailScreen(authorId: String) {
 			return@Scaffold
 		}
 
-		val bio = htmlToPlainText(value.description)
+		val bio = remember(value.description) { htmlToPlainText(value.description) }
 		val books = value.books
 
 		ArtGrid(

@@ -24,6 +24,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +70,7 @@ fun AudiobookDownloadsScreen() {
 	val booksState by bookRepository.books.collectAsStateWithLifecycle(initialValue = null)
 	val books = booksState.orEmpty()
 	val downloadSize by downloadManager.downloadSize.collectAsStateWithLifecycle(initialValue = 0L)
-	val downloaded = books.filter { it.isDownloaded }
+	val downloaded = remember(books) { books.filter { it.isDownloaded } }
 
 	LaunchedEffect(Unit) {
 		rootViewModel.events.collect { event ->
@@ -129,13 +130,12 @@ fun AudiobookDownloadsScreen() {
 		ArtGrid(
 			modifier = Modifier
 				.fillMaxSize()
-				.nestedScroll(scrollBehavior.nestedScrollConnection)
 				.padding(top = innerPadding.calculateTopPadding()),
 			state = gridState,
 			contentPadding = innerPadding.withoutTop(),
 			verticalArrangement = Arrangement.spacedBy(16.dp)
 		) {
-			item(span = { GridItemSpan(maxLineSpan) }, key = "storage") {
+			item(span = { GridItemSpan(maxLineSpan) }, key = "storage", contentType = "header") {
 				Text(
 					text = stringResource(
 						R.string.audiobook_storage_used,
@@ -146,10 +146,14 @@ fun AudiobookDownloadsScreen() {
 				)
 			}
 
-			items(downloaded.size, key = { downloaded[it].id }) { index ->
+			items(
+				count = downloaded.size,
+				key = { downloaded[it].id },
+				contentType = { "book" }
+			) { index ->
 				val book = downloaded[index]
 				BookArtGridItem(
-					book = book.copy(isDownloaded = true),
+					book = book,
 					subtitle = listOfNotNull(
 						book.authors.firstOrNull()?.name,
 						book.downloadedBytes.toFileSize()

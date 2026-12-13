@@ -104,9 +104,12 @@ fun BookDetailScreen(albumId: String) {
 	val backStack = LocalNavStack.current
 	val scope = rememberCoroutineScope()
 
+	val bookState by remember(bookRepository, albumId) {
+		bookRepository.book(albumId)
+	}.collectAsStateWithLifecycle(initialValue = null)
+	val book = bookState
 	val books by bookRepository.books.collectAsStateWithLifecycle(initialValue = emptyList())
 	val seriesList by seriesRepository.series.collectAsStateWithLifecycle(initialValue = emptyList())
-	val book = books.firstOrNull { it.id == albumId }
 
 	val listState = rememberLazyListState()
 	val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -192,16 +195,22 @@ fun BookDetailScreen(albumId: String) {
 		}
 
 		val bookSeries = book.series
-		val seriesBooks = bookSeries
-			.flatMap { ref ->
-				seriesList.firstOrNull { it.id == ref.id }?.books.orEmpty()
-			}
-			.distinctBy { it.id }
-			.filter { it.id != book.id }
-		val authorBooks = books.filter {
-			it.id != book.id && book.authors.any { author -> author.id == it.authors.firstOrNull()?.id }
+		val orderedSeriesBooks = remember(book.id, bookSeries, seriesList) {
+			val filtered = bookSeries
+				.flatMap { ref ->
+					seriesList.firstOrNull { it.id == ref.id }?.books.orEmpty()
+				}
+				.distinctBy { it.id }
+				.filter { it.id != book.id }
+			orderSeriesBooks(filtered, bookSeries.firstOrNull()?.id)
 		}
-		val description = htmlToPlainText(book.description)
+		val authorBooks = remember(book.id, book.authors, books) {
+			val authorIds = book.authors.mapTo(HashSet()) { it.id }
+			books.filter { candidate ->
+				candidate.id != book.id && candidate.authors.firstOrNull()?.id in authorIds
+			}
+		}
+		val description = remember(book.description) { htmlToPlainText(book.description) }
 
 		LazyColumn(
 			modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
@@ -273,7 +282,7 @@ fun BookDetailScreen(albumId: String) {
 						contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
 						horizontalArrangement = Arrangement.spacedBy(8.dp)
 					) {
-						items(book.genres) { genre ->
+						items(book.genres, key = { it }) { genre ->
 							Surface(
 								shape = CircleShape,
 								color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -293,7 +302,7 @@ fun BookDetailScreen(albumId: String) {
 				BookFacts(book = book)
 			}
 
-			if (seriesBooks.isNotEmpty()) {
+			if (orderedSeriesBooks.isNotEmpty()) {
 				item(key = "series_header") {
 					SectionHeader(stringResource(R.string.audiobook_more_in_series))
 				}
@@ -303,7 +312,7 @@ fun BookDetailScreen(albumId: String) {
 						horizontalArrangement = Arrangement.spacedBy(12.dp)
 					) {
 						items(
-							orderSeriesBooks(seriesBooks, bookSeries.firstOrNull()?.id),
+							orderedSeriesBooks,
 							key = { it.id }
 						) { item ->
 							BookArtGridItem(
