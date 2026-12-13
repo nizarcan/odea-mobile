@@ -401,7 +401,20 @@ class AudiobookProgressExoListener(
 				}
 
 				if (sample.refreshMapping) {
-					progressRepository.refreshFromServer()
+					val durationMs = sample.duration.inWholeMilliseconds.coerceAtLeast(0L)
+					val fraction = if (durationMs > 0L) {
+						(sample.position.inWholeMilliseconds.toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+					} else 0f
+					progressRepository.updateLocalProgress(
+						DomainBookProgress(
+							albumId = sample.albumId,
+							currentTime = sample.position,
+							duration = sample.duration,
+							progress = fraction,
+							isFinished = false,
+							lastUpdate = kotlin.time.Instant.fromEpochMilliseconds(sample.sampledAtMs)
+						)
+					)
 				}
 			}
 

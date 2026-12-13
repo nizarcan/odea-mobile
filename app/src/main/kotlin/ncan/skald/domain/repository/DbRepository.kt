@@ -6,7 +6,10 @@
 
 package ncan.skald.domain.repository
 
+import android.os.SystemClock
 import androidx.room3.concurrent.AtomicInt
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -19,6 +22,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import ncan.skald.R
+import ncan.skald.database.CacheDatabase
 import ncan.skald.database.dao.AlbumDao
 import ncan.skald.database.dao.AudiobookDao
 import ncan.skald.database.dao.ArtistDao
@@ -31,6 +35,7 @@ import ncan.skald.database.dao.SyncActionDao
 import ncan.skald.database.entity.AlbumEntity
 import ncan.skald.database.entity.BookMetadataEntity
 import ncan.skald.database.entity.BookSeriesCrossRef
+import ncan.skald.database.entity.GenreEntity
 import ncan.skald.database.entity.SeriesEntity
 import ncan.skald.database.entity.ArtistEntity
 import ncan.skald.database.entity.PlaylistEntity
@@ -43,11 +48,13 @@ import ncan.skald.domain.manager.session.SessionManager
 import ncan.skald.domain.model.DomainAlbum
 import ncan.skald.domain.model.DomainAlbumListType
 import ncan.skald.domain.model.DomainArtist
+import ncan.skald.domain.model.DomainPlaylist
 import ncan.skald.domain.server.ServerException
 import ncan.skald.util.Logger
 import kotlin.coroutines.cancellation.CancellationException
 
 class DbRepository(
+	private val database: CacheDatabase,
 	private val albumDao: AlbumDao,
 	private val playlistDao: PlaylistDao,
 	private val songDao: SongDao,
@@ -60,9 +67,13 @@ class DbRepository(
 	private val progressRepository: ProgressRepository,
 	private val audiobookDao: AudiobookDao
 ) {
-	private val concurrentRequestLimit = Semaphore(20)
+	private val concurrentRequestLimit = Semaphore(SYNC_CONCURRENCY)
 
 	private val dbChunkSize = 500 // should be enough
+
+	private companion object {
+		const val SYNC_CONCURRENCY = 20
+	}
 
 	private suspend fun <T> runDbOp(block: suspend () -> T): Result<T> =
 		withContext(Dispatchers.IO) {
@@ -97,25 +108,29 @@ class DbRepository(
 
 			progressCallback(0.0f, R.string.info_syncing)
 
-			progressCallback(0.01f, R.string.info_syncing_genres)
-			syncGenres().getOrThrow()
-
-			progressCallback(0.02f, R.string.info_syncing_radios)
-			try {
-				syncRadios().getOrThrow()
-			} catch (ex: ServerException) {
-				Logger.e(
-					tag = "DbRepository",
-					msg = "could not sync radio stations, maybe this server doesn't support it",
-					tr = ex
-				)
+			val isAudiobookshelf = sessionManager.audiobooks != null
+			val genresDeferred = if (!isAudiobookshelf) {
+				async { syncGenres().getOrThrow() }
+			} else null
+			val radiosDeferred = async {
+				try {
+					syncRadios().getOrThrow()
+				} catch (ex: ServerException) {
+					Logger.e(
+						tag = "DbRepository",
+						msg = "could not sync radio stations, maybe this server doesn't support it",
+						tr = ex
+					)
+				}
 			}
+			val artistsDeferred = async { syncArtists().getOrThrow() }
+			val playlistsDeferred = async { syncPlaylists().getOrThrow() }
 
-			progressCallback(0.04f, R.string.info_syncing_artists)
-			syncArtists().getOrThrow()
-
-			progressCallback(0.07f, R.string.info_syncing_playlists)
-			val playlists = syncPlaylists().getOrThrow()
+			genresDeferred?.await()
+			radiosDeferred.await()
+			artistsDeferred.await()
+			val playlists = playlistsDeferred.await()
+			progressCallback(0.08f, R.string.info_syncing_albums)
 
 			val validAlbumIds = mutableSetOf<String>()
 			val validSongIds = mutableSetOf<String>()
@@ -132,19 +147,21 @@ class DbRepository(
 			if (totalPlaylists > 0) {
 				val completedPlaylists = AtomicInt(0)
 
-				playlists.map { playlist ->
+				val playlistSongIdSets = playlists.map { playlist ->
 					async {
 						concurrentRequestLimit.withPermit {
 							val playlistSongIds =
 								syncPlaylistSongs(playlist.playlistId).getOrThrow()
-							validSongIds.addAll(playlistSongIds)
 
 							val done = completedPlaylists.incrementAndGet()
 							val globalProgress = 0.75f + (0.25f * (done.toFloat() / totalPlaylists))
 							progressCallback(globalProgress, R.string.info_syncing_playlists)
+							playlistSongIds
 						}
 					}
 				}.awaitAll()
+
+				playlistSongIdSets.forEach { validSongIds.addAll(it) }
 			}
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)
@@ -184,22 +201,46 @@ class DbRepository(
 
 		val allValidAlbumIds = mutableSetOf<String>()
 		val allValidSongIds = mutableSetOf<String>()
+		val absGenreCounts = if (audiobookSync) mutableMapOf<String, Int>() else null
 
 		onProgress(0.1f, R.string.info_syncing_albums)
 
+		val summaryChannel = Channel<DomainAlbum>(capacity = Channel.UNLIMITED)
+		allAlbumSummaries.forEach { summaryChannel.trySend(it) }
+		summaryChannel.close()
+
 		val albumChannel = Channel<DomainAlbum>(capacity = 100)
+		val progressLock = Any()
+		var lastReportedProgress = 0.1f
+		var lastReportedAtMs = 0L
 
 		coroutineScope {
 			launch(Dispatchers.IO) {
-				allAlbumSummaries.map { summary ->
+				val workerCount = minOf(SYNC_CONCURRENCY, totalAlbums)
+				List(workerCount) {
 					launch {
-						concurrentRequestLimit.withPermit {
+						for (summary in summaryChannel) {
 							try {
 								val album = sessionManager.api.getAlbum(summary.id)
 
 								val done = completedAlbums.incrementAndGet()
 								val fetchProgress = 0.1f + (0.8f * (done.toFloat() / totalAlbums))
-								onProgress(fetchProgress, R.string.info_syncing_albums)
+								val shouldEmit = synchronized(progressLock) {
+									val now = SystemClock.elapsedRealtime()
+									if (done == totalAlbums ||
+										(fetchProgress - lastReportedProgress >= 0.02f &&
+											now - lastReportedAtMs >= 250L)
+									) {
+										lastReportedProgress = fetchProgress
+										lastReportedAtMs = now
+										true
+									} else {
+										false
+									}
+								}
+								if (shouldEmit) {
+									onProgress(fetchProgress, R.string.info_syncing_albums)
+								}
 
 								albumChannel.send(album)
 							} catch (e: Exception) {
@@ -229,9 +270,43 @@ class DbRepository(
 				val albumBatch = mutableListOf<AlbumEntity>()
 				val songBatch = mutableListOf<SongEntity>()
 				val metadataBatch = mutableListOf<BookMetadataEntity>()
-				val seriesBatch = mutableListOf<SeriesEntity>()
+				val seriesAlbumIdsToClear = mutableListOf<String>()
+				val seriesById = LinkedHashMap<String, SeriesEntity>()
 				val seriesRefBatch = mutableListOf<BookSeriesCrossRef>()
 				val summariesMap = allAlbumSummaries.associateBy { it.id }
+
+				suspend fun flushChunk() {
+					if (albumBatch.isEmpty() && songBatch.isEmpty()) return
+					val albumsToWrite = albumBatch.toList()
+					val songsToWrite = songBatch.toList()
+					val metadataToWrite = metadataBatch.toList()
+					val clearSeriesIds = seriesAlbumIdsToClear.toList()
+					val seriesToWrite = seriesById.values.toList()
+					val seriesRefsToWrite = seriesRefBatch.toList()
+
+					database.useWriterConnection { transactor ->
+						transactor.immediateTransaction {
+							if (albumsToWrite.isNotEmpty()) albumDao.insertAlbums(albumsToWrite)
+							if (songsToWrite.isNotEmpty()) songDao.insertSongs(songsToWrite)
+							if (metadataToWrite.isNotEmpty()) audiobookDao.upsertBookMetadata(metadataToWrite)
+							if (clearSeriesIds.isNotEmpty()) {
+								clearSeriesIds.chunked(dbChunkSize).forEach {
+									audiobookDao.deleteBookSeriesForAlbums(it)
+								}
+							}
+							if (seriesToWrite.isNotEmpty()) audiobookDao.upsertSeries(seriesToWrite)
+							if (seriesRefsToWrite.isNotEmpty()) audiobookDao.upsertBookSeries(seriesRefsToWrite)
+						}
+					}
+
+					finalSongsSynced += songsToWrite.size
+					albumBatch.clear()
+					songBatch.clear()
+					metadataBatch.clear()
+					seriesAlbumIdsToClear.clear()
+					seriesById.clear()
+					seriesRefBatch.clear()
+				}
 
 				for (album in albumChannel) {
 					val summary = summariesMap[album.id]
@@ -244,16 +319,26 @@ class DbRepository(
 					albumBatch.add(albumEntity)
 					allValidAlbumIds.add(albumEntity.albumId)
 
+					if (absGenreCounts != null) {
+						for (genre in albumEntity.genres) {
+							if (genre.isNotBlank()) {
+								absGenreCounts[genre] = (absGenreCounts[genre] ?: 0) + 1
+							}
+						}
+					}
+
 					if (audiobookSync) {
 						album.toBookMetadataEntity()?.let(metadataBatch::add)
+						seriesAlbumIdsToClear.add(album.id)
 
-						// replace the series links of this album so a book that moved series is updated
-						audiobookDao.deleteBookSeriesForAlbum(album.id)
 						album.bookMetadata?.series.orEmpty().forEach { series ->
-							seriesBatch += SeriesEntity(
-								seriesId = series.id,
-								name = series.name,
-								description = null
+							seriesById.putIfAbsent(
+								series.id,
+								SeriesEntity(
+									seriesId = series.id,
+									name = series.name,
+									description = null
+								)
 							)
 							seriesRefBatch += BookSeriesCrossRef(
 								albumId = album.id,
@@ -275,28 +360,22 @@ class DbRepository(
 					}
 
 					if (albumBatch.size >= dbChunkSize || songBatch.size >= 1500) {
-						albumDao.insertAlbums(albumBatch)
-						songDao.insertSongs(songBatch)
-						if (metadataBatch.isNotEmpty()) audiobookDao.upsertBookMetadata(metadataBatch)
-						if (seriesBatch.isNotEmpty()) audiobookDao.upsertSeries(seriesBatch)
-						if (seriesRefBatch.isNotEmpty()) audiobookDao.upsertBookSeries(seriesRefBatch)
-
-						finalSongsSynced += songBatch.size
-						albumBatch.clear()
-						songBatch.clear()
-						metadataBatch.clear()
-						seriesBatch.clear()
-						seriesRefBatch.clear()
+						flushChunk()
 					}
 				}
 
-				if (albumBatch.isNotEmpty() || songBatch.isNotEmpty()) {
-					if (albumBatch.isNotEmpty()) albumDao.insertAlbums(albumBatch)
-					if (songBatch.isNotEmpty()) songDao.insertSongs(songBatch)
-					if (metadataBatch.isNotEmpty()) audiobookDao.upsertBookMetadata(metadataBatch)
-					if (seriesBatch.isNotEmpty()) audiobookDao.upsertSeries(seriesBatch)
-					if (seriesRefBatch.isNotEmpty()) audiobookDao.upsertBookSeries(seriesRefBatch)
-					finalSongsSynced += songBatch.size
+				flushChunk()
+			}
+		}
+
+		if (absGenreCounts != null) {
+			val genreEntities = absGenreCounts.map { (name, count) ->
+				GenreEntity(genreName = name, songCount = 0, albumCount = count)
+			}
+			database.useWriterConnection { transactor ->
+				transactor.immediateTransaction {
+					genreEntities.chunked(dbChunkSize).forEach { genreDao.insertGenres(it) }
+					genreDao.deleteObsoleteGenres(absGenreCounts.keys)
 				}
 			}
 		}
@@ -351,6 +430,36 @@ class DbRepository(
 		playlistEntities
 	}
 
+	suspend fun savePlaylistSongs(playlist: DomainPlaylist): Set<String> {
+		val songEntities = playlist.songs.map { it.toEntity() }
+		val songIds = songEntities.mapTo(HashSet(songEntities.size)) { it.songId }
+
+		database.useWriterConnection { transactor ->
+			transactor.immediateTransaction {
+				if (songEntities.isNotEmpty()) {
+					songEntities.chunked(dbChunkSize).forEach { chunk ->
+						songDao.insertSongs(chunk)
+					}
+
+					val crossRefs = songEntities.mapIndexed { index, it ->
+						PlaylistSongCrossRef(
+							playlistId = playlist.id,
+							songId = it.songId,
+							position = index
+						)
+					}
+
+					playlistDao.replacePlaylistSongs(playlist.id, crossRefs)
+				} else {
+					playlistDao.deletePlaylistSongCrossRefs(playlist.id)
+				}
+			}
+		}
+
+		Logger.i("DbRepository", "- Playlist [${playlist.id}] synced: ${songEntities.size} songs")
+		return songIds
+	}
+
 	suspend fun syncPlaylistSongs(playlistId: String): Result<Set<String>> = runDbOp {
 		val playlist = try {
 			sessionManager.api.getPlaylist(playlistId)
@@ -366,25 +475,7 @@ class DbRepository(
 				throw e
 			}
 		}
-		val songEntities = playlist.songs.map { it.toEntity() }
-		val songIds = songEntities.map { it.songId }.toSet()
-
-		if (songEntities.isNotEmpty()) {
-			songEntities.chunked(dbChunkSize).forEach { chunk ->
-				songDao.insertSongs(chunk)
-			}
-
-			val crossRefs = songEntities.mapIndexed { index, it ->
-				PlaylistSongCrossRef(playlistId = playlistId, songId = it.songId, position = index)
-			}
-
-			playlistDao.replacePlaylistSongs(playlistId, crossRefs)
-		} else {
-			playlistDao.deletePlaylistSongCrossRefs(playlistId)
-		}
-
-		Logger.i("DbRepository", "- Playlist [$playlistId] synced: ${songEntities.size} songs")
-		songIds
+		savePlaylistSongs(playlist)
 	}
 
 	suspend fun syncGenres(): Result<Unit> = runDbOp {

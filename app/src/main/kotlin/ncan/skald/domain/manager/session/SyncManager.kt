@@ -26,11 +26,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -79,34 +78,8 @@ class SyncManager(
 	private val lifecycleObserver = object : DefaultLifecycleObserver {
 		override fun onStart(owner: LifecycleOwner) {
 			scope.launch {
-				runCatching { progressRepository.refreshFromServer() }
-			}
-		}
-	}
-
-	val syncUiState: StateFlow<SyncUiState>
-		field = MutableStateFlow<SyncUiState>(SyncUiState.Idle)
-
-	init {
-		// keep the continue-listening shelf fresh when the app comes back to the foreground
-		ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
-
-		scope.launch {
-			sessionManager.sessionState
-				.signedInTransitions()
-				.collect {
-					startPeriodicSync()
-					schedulePendingActions()
-				}
-
-			syncState.collect { state ->
-				if (state.isSyncing) {
-					syncUiState.value = SyncUiState.Syncing(
-						state.progress,
-						state.message
-					)
-				} else {
-					syncUiState.value = SyncUiState.Idle
+				runCatching {
+					progressRepository.refreshFromServer(minIntervalMs = FOREGROUND_PROGRESS_COOLDOWN_MS)
 				}
 			}
 		}
@@ -137,6 +110,34 @@ class SyncManager(
 		initialValue = SyncState()
 	)
 
+	val syncUiState: StateFlow<SyncUiState> = syncState
+		.map { state ->
+			if (state.isSyncing) {
+				SyncUiState.Syncing(state.progress, state.message)
+			} else {
+				SyncUiState.Idle
+			}
+		}
+		.stateIn(
+			scope = scope,
+			started = SharingStarted.WhileSubscribed(5000),
+			initialValue = SyncUiState.Idle
+		)
+
+	init {
+		// keep the continue-listening shelf fresh when the app comes back to the foreground
+		ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
+
+		scope.launch {
+			sessionManager.sessionState
+				.signedInTransitions()
+				.collect {
+					startPeriodicSync()
+					schedulePendingActions()
+				}
+		}
+	}
+
 	override fun close() {
 		runCatching {
 			ProcessLifecycleOwner.get().lifecycle.removeObserver(lifecycleObserver)
@@ -166,10 +167,10 @@ class SyncManager(
 		Logger.i("SyncManager", "Scheduling periodic sync.")
 
 		val request =
-			PeriodicWorkRequestBuilder<LibrarySyncWorker>(15, TimeUnit.MINUTES)
+			PeriodicWorkRequestBuilder<LibrarySyncWorker>(6, TimeUnit.HOURS)
 				// do not pull the whole library right after an account switch: new accounts are
 				// synced explicitly because their database is empty, existing ones on the next tick
-				.setInitialDelay(15, TimeUnit.MINUTES)
+				.setInitialDelay(1, TimeUnit.HOURS)
 				.setConstraints(networkConstraints())
 				.setInputData(
 					workDataOf(
@@ -331,4 +332,8 @@ class SyncManager(
 	private fun networkConstraints() = Constraints.Builder()
 		.setRequiredNetworkType(NetworkType.CONNECTED)
 		.build()
+
+	private companion object {
+		const val FOREGROUND_PROGRESS_COOLDOWN_MS = 60_000L
+	}
 }

@@ -6,8 +6,11 @@
 
 package ncan.skald.domain.sync
 
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import ncan.skald.database.CacheDatabase
 import ncan.skald.database.dao.PlaylistDao
 import ncan.skald.database.dao.SyncActionDao
 import ncan.skald.database.entity.CreatePlaylistContent
@@ -21,6 +24,7 @@ import ncan.skald.util.Logger
 import kotlin.time.Duration.Companion.milliseconds
 
 class SyncActionProcessor(
+	private val database: CacheDatabase,
 	private val syncDao: SyncActionDao,
 	private val playlistDao: PlaylistDao,
 	private val sessionManager: SessionManager,
@@ -33,6 +37,16 @@ class SyncActionProcessor(
 				if (actions.isEmpty()) {
 					return Result.success(Unit)
 				}
+
+				val hasProgressActions = actions.any { it.actionType == SyncActionType.PROGRESS }
+				val remoteProgressByAlbum = if (hasProgressActions) {
+					val progressServer = sessionManager.progress
+					if (progressServer != null) {
+						runCatching { progressServer.getAllProgress() }
+							.getOrNull()
+							?.associateBy { it.albumId }
+					} else null
+				} else null
 
 				for ((id, actionType, itemId, content, time) in actions) {
 					when (actionType) {
@@ -68,9 +82,11 @@ class SyncActionProcessor(
 								if (progress != null) {
 									// another device may have listened to the book after this update was
 									// queued, in that case the server position wins
-									val remote = runCatching {
-										progress.getProgress(payload.albumId)
-									}.getOrNull()
+									val remote = if (remoteProgressByAlbum != null) {
+										remoteProgressByAlbum[payload.albumId]
+									} else {
+										runCatching { progress.getProgress(payload.albumId) }.getOrNull()
+									}
 									val remoteUpdatedAt = remote
 										?.lastUpdate
 										?.toEpochMilliseconds()
@@ -111,11 +127,6 @@ class SyncActionProcessor(
 							if (!name.isNullOrBlank()) {
 								val remotePlaylist = sessionManager.api.createPlaylist(name, songIds)
 								val remoteEntity = remotePlaylist.toEntity()
-
-								playlistDao.deletePlaylist(itemId)
-								playlistDao.deletePlaylistSongCrossRefs(itemId)
-
-								playlistDao.insertPlaylist(remoteEntity)
 								val remoteCrossRefs = if (remotePlaylist.songs.isNotEmpty()) {
 									remotePlaylist.songs.mapIndexed { index, song ->
 										PlaylistSongCrossRef(playlistId = remotePlaylist.id, songId = song.id, position = index)
@@ -125,9 +136,15 @@ class SyncActionProcessor(
 										PlaylistSongCrossRef(playlistId = remotePlaylist.id, songId = songId, position = index)
 									}
 								}
-								playlistDao.insertPlaylistSongCrossRefs(remoteCrossRefs)
 
-								syncDao.updateItemId(oldItemId = itemId, newItemId = remotePlaylist.id)
+								database.useWriterConnection { transactor ->
+									transactor.immediateTransaction {
+										playlistDao.deletePlaylist(itemId)
+										playlistDao.insertPlaylist(remoteEntity)
+										playlistDao.insertPlaylistSongCrossRefs(remoteCrossRefs)
+										syncDao.updateItemId(oldItemId = itemId, newItemId = remotePlaylist.id)
+									}
+								}
 							}
 						}
 					}
@@ -140,7 +157,7 @@ class SyncActionProcessor(
 				}
 
 				// replaying progress may have changed the continue listening shelf
-				if (actions.any { it.actionType == SyncActionType.PROGRESS }) {
+				if (hasProgressActions) {
 					runCatching { progressRepository.refreshFromServer() }
 				}
 			}

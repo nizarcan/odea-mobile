@@ -7,7 +7,12 @@
 package ncan.skald.domain.repository
 
 import androidx.paging.PagingData
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import ncan.skald.database.dao.PlaylistDao
 import ncan.skald.database.mapper.toDomainModel
 import ncan.skald.database.paging.createPagedFlow
@@ -38,8 +43,16 @@ class PlaylistRepository(
 		reversed: Boolean,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainPlaylist>> {
-		dbRepository.syncPlaylists().getOrThrow().forEach { playlist ->
-			dbRepository.syncPlaylistSongs(playlist.playlistId).getOrThrow()
+		val playlists = dbRepository.syncPlaylists().getOrThrow()
+		val semaphore = Semaphore(8)
+		coroutineScope {
+			playlists.map { playlist ->
+				async {
+					semaphore.withPermit {
+						dbRepository.syncPlaylistSongs(playlist.playlistId).getOrThrow()
+					}
+				}
+			}.awaitAll()
 		}
 		return getLocalData(listType, reversed, filters)
 	}

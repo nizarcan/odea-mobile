@@ -9,6 +9,7 @@ package ncan.skald.domain.work
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.CoroutineWorker
@@ -55,16 +56,25 @@ class LibrarySyncWorker(
 
 		updateForeground(0f, R.string.info_syncing)
 
+		var lastProgressUpdateMs = 0L
+		var lastMessage = -1
+
 		return try {
 			val result = syncCoordinator.run(force) { progress, message ->
-				setProgress(
-					workDataOf(
-						WorkKeys.PROGRESS to progress,
-						WorkKeys.MESSAGE to message
+				val now = SystemClock.elapsedRealtime()
+				val isBoundary = progress <= 0f || progress >= 1f || message != lastMessage
+				if (isBoundary || now - lastProgressUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS) {
+					lastProgressUpdateMs = now
+					lastMessage = message
+					setProgress(
+						workDataOf(
+							WorkKeys.PROGRESS to progress,
+							WorkKeys.MESSAGE to message
+						)
 					)
-				)
 
-				updateForeground(progress, message)
+					updateForeground(progress, message)
+				}
 			}
 
 			if (result.isSuccess) {
@@ -111,5 +121,9 @@ class LibrarySyncWorker(
 		} else {
 			ForegroundInfo(NotificationIds.SYNC_LIBRARY, notification)
 		}
+	}
+
+	private companion object {
+		const val PROGRESS_UPDATE_INTERVAL_MS = 250L
 	}
 }

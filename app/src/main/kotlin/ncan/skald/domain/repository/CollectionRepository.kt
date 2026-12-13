@@ -37,23 +37,21 @@ class CollectionRepository(
 			?: error("Collection ID $collectionId is neither a known album or playlist")
 	}
 
-	private suspend fun refreshLocalData(collectionId: String): DomainSongCollection {
-		when (val collection = getLocalData(collectionId)) {
+	private suspend fun refreshLocalData(collection: DomainSongCollection): DomainSongCollection {
+		when (collection) {
 			is DomainAlbum -> {
 				val album = sessionManager.api.getAlbum(collection.id)
 				songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
 				albumDao.insertAlbum(album.toEntity())
-				albumDao.getAlbumById(collectionId)
 			}
 
 			is DomainPlaylist -> {
 				val playlist = sessionManager.api.getPlaylist(collection.id)
 				playlistDao.insertPlaylist(playlist.toEntity())
-				dbRepository.syncPlaylistSongs(collection.id)
-				playlistDao.getPlaylistById(collectionId)
+				dbRepository.savePlaylistSongs(playlist)
 			}
 		}
-		return getLocalData(collectionId)
+		return getLocalData(collection.id)
 	}
 
 	suspend fun getCollection(
@@ -62,7 +60,7 @@ class CollectionRepository(
 	): DomainSongCollection {
 		val localData = getLocalData(collectionId)
 		return if (fullRefresh) {
-			refreshLocalData(collectionId)
+			refreshLocalData(localData)
 		} else {
 			localData
 		}
