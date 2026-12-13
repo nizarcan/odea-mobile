@@ -139,6 +139,13 @@ interface SongDao {
 	suspend fun getSongsByAlbumId(albumId: String): List<SongEntity>
 
 	@Query("""
+		SELECT * FROM SongEntity
+		WHERE artistId = :artistId
+		ORDER BY belongsToAlbumId, discNumber, trackNumber, title COLLATE NOCASE
+	""")
+	suspend fun getSongsByArtistId(artistId: String): List<SongEntity>
+
+	@Query("""
 		SELECT * FROM SongEntity 
 		WHERE (artistId = :artistId OR (artistName IS NOT NULL AND LOWER(artistName) = LOWER(:artistName)) OR artists LIKE '%' || :artistId || '%' OR artists LIKE '%' || :artistName || '%')
 		AND (belongsToAlbumId IS NULL OR belongsToAlbumId NOT IN (:excludedAlbumIds))

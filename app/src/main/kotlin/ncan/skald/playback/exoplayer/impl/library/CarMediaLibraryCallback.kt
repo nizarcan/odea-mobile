@@ -143,7 +143,10 @@ internal class CarMediaLibraryCallback(
 
 	// Keep the notified search count and subsequent pages consistent, bounded per controller.
 	private val searches =
-		mutableMapOf<MediaSession.ControllerInfo, Pair<String, List<MediaItem>>>()
+		java.util.concurrent.ConcurrentHashMap<MediaSession.ControllerInfo, Pair<String, List<MediaItem>>>()
+
+	@Volatile
+	private var pendingResumeListener: Pair<Player, Player.Listener>? = null
 
 	override fun onConnect(
 		session: MediaSession,
@@ -379,7 +382,7 @@ internal class CarMediaLibraryCallback(
 			if (accountSessions.current.value.accountId != accountId) {
 				throw SwitchFailedException(account)
 			}
-			notifyAccountChanged(session, previous)
+			withContext(Dispatchers.Main) { notifyAccountChanged(session, previous) }
 		}
 	}
 
@@ -455,7 +458,9 @@ internal class CarMediaLibraryCallback(
 	): ListenableFuture<LibraryResult<Void>> = libraryFuture { library ->
 		val results = search(library, query)
 		searches[browser] = query to results
-		session.notifySearchResultChanged(browser, query, results.size, params)
+		withContext(Dispatchers.Main) {
+			session.notifySearchResultChanged(browser, query, results.size, params)
+		}
 		LibraryResult.ofVoid(params)
 	}
 
@@ -478,7 +483,7 @@ internal class CarMediaLibraryCallback(
 
 		if (library.isBook) {
 			val books = books(library, library.albumDao.searchAlbumsPage(trimmed, SEARCH_LIMIT, 0))
-			val authorIds = library.authorRepository.authors.first().map { it.id }.toSet()
+			val authorIds = library.audiobookDao.getAllAuthorIds().toHashSet()
 			val authors = library.artistDao.searchArtistsPage(trimmed, SEARCH_LIMIT, 0)
 				.filter { it.artistId in authorIds }
 				.map { artistItem(it, childStyle = Style.Grid) }
@@ -606,17 +611,20 @@ internal class CarMediaLibraryCallback(
 		val wasActive = accountSessions.current.value.accountId == accountId
 		switchAccount(session, accountId)
 		// make sure the returned queue lands on the new account's player
-		attachPlayer()
+		withContext(Dispatchers.Main) { attachPlayer() }
 
 		// tapping the active account keeps whatever is loaded and just plays it
 		if (wasActive) {
-			holder()?.takeIf { it.isPlayerReady }?.player?.takeIf { it.mediaItemCount > 0 }?.let {
-				return MediaSession.MediaItemsWithStartPosition(
-					(0 until it.mediaItemCount).map(it::getMediaItemAt),
-					it.currentMediaItemIndex,
-					it.currentPosition
-				)
+			val existing = withContext(Dispatchers.Main) {
+				holder()?.takeIf { it.isPlayerReady }?.player?.takeIf { it.mediaItemCount > 0 }?.let {
+					MediaSession.MediaItemsWithStartPosition(
+						(0 until it.mediaItemCount).map(it::getMediaItemAt),
+						it.currentMediaItemIndex,
+						it.currentPosition
+					)
+				}
 			}
+			if (existing != null) return existing
 		}
 
 		val library = library()
@@ -656,29 +664,41 @@ internal class CarMediaLibraryCallback(
 			(saved.progress * queue[index].duration.inWholeMilliseconds).toLong().coerceAtLeast(0)
 		} else 0L
 
-		val player = holder()?.takeIf { it.isPlayerReady }?.player
-		if (restoreModes && player != null) {
-			// Media3 installs the returned queue after this callback completes
-			player.addListener(object : Player.Listener {
-				override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-					player.removeListener(this)
-					val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
-					if (ids != queue.map { it.id }) return
-
-					val order = saved.shuffleOrder
-					if (queue == saved.queue && order.size == queue.size &&
-						order.toSet() == queue.indices.toSet()
-					) {
-						player.shuffleOrder = BetterShuffleOrder(order.toIntArray())
-					}
-					player.shuffleModeEnabled = saved.isShuffleEnabled
-					player.repeatMode = saved.repeatMode
-					player.playbackParameters = PlaybackParameters(
-						saved.playbackSpeed,
-						if (saved.preservePitch) 1f else saved.playbackSpeed
-					)
+		val queueIds = queue.map { it.id }
+		if (restoreModes) {
+			withContext(Dispatchers.Main) {
+				pendingResumeListener?.let { (prevPlayer, prevListener) ->
+					prevPlayer.removeListener(prevListener)
+					pendingResumeListener = null
 				}
-			})
+				val player = holder()?.takeIf { it.isPlayerReady }?.player ?: return@withContext
+				val listener = object : Player.Listener {
+					override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+						player.removeListener(this)
+						if (pendingResumeListener?.second === this) {
+							pendingResumeListener = null
+						}
+						val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+						if (ids != queueIds) return
+
+						val order = saved.shuffleOrder
+						if (queue == saved.queue && order.size == queue.size &&
+							order.toSet().size == queue.size && order.all { it in queue.indices }
+						) {
+							player.shuffleOrder = BetterShuffleOrder(order.toIntArray())
+						}
+						player.shuffleModeEnabled = saved.isShuffleEnabled
+						player.repeatMode = saved.repeatMode
+						player.playbackParameters = PlaybackParameters(
+							saved.playbackSpeed,
+							if (saved.preservePitch) 1f else saved.playbackSpeed
+						)
+					}
+				}
+				pendingResumeListener = player to listener
+				// Media3 installs the returned queue after this callback completes
+				player.addListener(listener)
+			}
 		}
 
 		return MediaSession.MediaItemsWithStartPosition(
@@ -782,9 +802,12 @@ internal class CarMediaLibraryCallback(
 		}
 	}
 
-	private suspend fun artistSongs(library: Library, artistId: String): List<DomainSong> =
-		library.albumDao.getAlbumsByArtistId(artistId, ALL, 0)
+	private suspend fun artistSongs(library: Library, artistId: String): List<DomainSong> {
+		val local = library.songDao.getSongsByArtistId(artistId).map { it.toDomainModel() }
+		if (local.isNotEmpty()) return local
+		return library.albumDao.getAlbumsByArtistId(artistId, ALL, 0)
 			.flatMap { albumSongs(library, it.albumId) }
+	}
 
 	private suspend fun recentSongs(library: Library): List<DomainSong> =
 		library.albumDao.getRecentAlbums().firstOrNull()
@@ -1015,7 +1038,16 @@ internal class CarMediaLibraryCallback(
 
 	/** Book items with their listening progress, for albums of an Audiobookshelf account. */
 	private suspend fun books(library: Library, albums: List<AlbumEntity>): List<MediaItem> {
-		val progress = library.audiobookDao.getAllProgress().associateBy { it.albumId }
+		if (albums.isEmpty()) return emptyList()
+		val progress = if (albums.size == 1) {
+			val albumId = albums[0].albumId
+			library.audiobookDao.getProgress(albumId)?.let { mapOf(albumId to it) }.orEmpty()
+		} else {
+			albums.map { it.albumId }
+				.chunked(500)
+				.flatMap { library.audiobookDao.getProgressByAlbumIds(it) }
+				.associateBy { it.albumId }
+		}
 		return albums.map { album ->
 			val entry = progress[album.albumId]
 			bookItem(
@@ -1176,7 +1208,7 @@ internal class CarMediaLibraryCallback(
 
 	private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
 		val result = SettableFuture.create<T>()
-		val job = scope.launch {
+		val job = scope.launch(Dispatchers.IO) {
 			try {
 				result.set(withTimeout(20_000) { block() })
 			} catch (e: CancellationException) {
