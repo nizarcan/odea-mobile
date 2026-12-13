@@ -69,7 +69,7 @@ fun CoverArt(
 		preferenceManager.artistImageShape.shape
 	}
 
-	val model = remember(coverArtId, coverVersion) {
+	val model = remember(coverArtId, coverVersion, crossfadeMs) {
 		val cacheKey = accountStore.coverCacheKey(accountSession.accountId, coverArtId, coverVersion)
 		ImageRequest.Builder(coilPlatformContext)
 			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it) })
@@ -117,6 +117,6 @@ fun CoverArt(
 		contentDescription = contentDescription,
 		modifier = commonModifier,
 		contentScale = contentScale,
-		onSuccess = { onLoad?.invoke() }
+		onSuccess = onLoad?.let { callback -> { callback() } }
 	)
 }

@@ -22,6 +22,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import ncan.skald.domain.accounts.AccountSessions
 import ncan.skald.domain.accounts.AccountStore
+import ncan.skald.domain.manager.runtime.StorageManager
 import ncan.skald.domain.manager.session.SessionManager
 import java.io.File
 
@@ -35,6 +36,16 @@ class CoverArtProvider : ContentProvider(), KoinComponent {
 		require(mode == "r") { "Cover art is read-only" }
 		val coverId = uri.pathSegments.singleOrNull()
 			?: error("Invalid cover art URI")
+
+		// Fast path: serve locally downloaded cover art directly without decoding/re-encoding
+		val session = sessions.current.value
+		val localFile = runCatching {
+			session.scope.get<StorageManager>().getCoverArtFile(coverId)
+		}.getOrNull()
+		if (localFile != null) {
+			return ParcelFileDescriptor.open(localFile, ParcelFileDescriptor.MODE_READ_ONLY)
+		}
+
 		val file = renderCover(coverId, uri.artworkSize())
 		return try {
 			ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -53,9 +64,11 @@ class CoverArtProvider : ContentProvider(), KoinComponent {
 		val session = sessions.current.value
 		val imageLoader = session.scope.get<ImageLoader>()
 		val sessionManager = session.scope.get<SessionManager>()
+		val cacheKey = accountStore.coverCacheKey(session.accountId, coverId)
 		val request = ImageRequest.Builder(context)
 			.data(sessionManager.getCoverArtUrl(coverId))
-			.diskCacheKey(accountStore.coverCacheKey(session.accountId, coverId))
+			.memoryCacheKey(cacheKey)
+			.diskCacheKey(cacheKey)
 			.size(size)
 			.allowHardware(false)
 			.build()

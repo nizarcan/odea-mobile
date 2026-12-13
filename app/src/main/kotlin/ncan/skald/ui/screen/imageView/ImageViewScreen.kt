@@ -46,7 +46,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import ncan.skald.di.LocalNavStack
 import ncan.skald.di.LocalSharedTransitionScope
@@ -90,6 +93,7 @@ fun ImageViewScreen(
 		val cacheKey = accountStore.coverCacheKey(accountSession.accountId, coverArtId)
 		ImageRequest.Builder(coilPlatformContext)
 			.data(coverArtUri)
+			.allowHardware(false)
 			.memoryCacheKey(cacheKey)
 			.placeholderMemoryCacheKey(cacheKey)
 			.diskCacheKey(cacheKey)
@@ -97,13 +101,15 @@ fun ImageViewScreen(
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.build()
 	}
-	var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+	var cachedBitmap by remember(model) { mutableStateOf<ImageBitmap?>(null) }
 	var loading by rememberSaveable { mutableStateOf(false) }
 
-	LaunchedEffect(model) {
-		val result = loader.execute(model)
-		result.image?.toImageBitmap()?.let { imageBitmap ->
-			bitmap = imageBitmap
+	val loadBitmap: suspend () -> ImageBitmap? = {
+		cachedBitmap ?: run {
+			val result = loader.execute(model)
+			withContext(Dispatchers.Default) {
+				result.image?.toImageBitmap()
+			}?.also { cachedBitmap = it }
 		}
 	}
 
@@ -123,7 +129,7 @@ fun ImageViewScreen(
 	Scaffold(
 		topBar = {
 			ImageViewScreenTopBar(
-				bitmap = bitmap,
+				loadBitmap = loadBitmap,
 				title = title,
 				onSetLoading = { loading = it }
 			)

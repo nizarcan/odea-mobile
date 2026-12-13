@@ -37,7 +37,7 @@ import ncan.skald.util.Logger
 
 @Composable
 fun ImageViewScreenTopBar(
-	bitmap: ImageBitmap? = null,
+	loadBitmap: suspend () -> ImageBitmap?,
 	title: String,
 	onSetLoading: (Boolean) -> Unit
 ) {
@@ -76,29 +76,35 @@ fun ImageViewScreenTopBar(
 				) {
 					DropdownMenuItem(
 						text = { Text(stringResource(R.string.action_share)) },
-						enabled = bitmap != null,
-						onClick = {
-							expanded = false
-							scope.launch {
-								onSetLoading(true)
-								shareManager.shareImage(bitmap!!, "$title.png")
-								onSetLoading(false)
-							}
-						}
-					)
-					DropdownMenuItem(
-						text = { Text(stringResource(R.string.action_save)) },
-						enabled = bitmap != null,
 						onClick = {
 							expanded = false
 							scope.launch {
 								onSetLoading(true)
 								try {
-									shareManager.saveImage(bitmap!!, "$title.png")
+									loadBitmap()?.let { shareManager.shareImage(it, "$title.png") }
+								} finally {
 									onSetLoading(false)
-									snackBarState.showSnackbar(
-										message = resources.getString(R.string.notice_image_saved)
-									)
+								}
+							}
+						}
+					)
+					DropdownMenuItem(
+						text = { Text(stringResource(R.string.action_save)) },
+						onClick = {
+							expanded = false
+							scope.launch {
+								onSetLoading(true)
+								try {
+									val bitmap = loadBitmap()
+									if (bitmap != null) {
+										shareManager.saveImage(bitmap, "$title.png")
+										onSetLoading(false)
+										snackBarState.showSnackbar(
+											message = resources.getString(R.string.notice_image_saved)
+										)
+									} else {
+										onSetLoading(false)
+									}
 								} catch (ex: Exception) {
 									onSetLoading(false)
 									Logger.e("ImageViewScreenTopBar", "couldn't save", ex)

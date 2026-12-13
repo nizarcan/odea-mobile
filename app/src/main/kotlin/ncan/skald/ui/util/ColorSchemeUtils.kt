@@ -16,10 +16,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import com.kmpalette.rememberDominantColorState
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import ncan.skald.domain.accounts.AccountSession
 import ncan.skald.domain.accounts.AccountStore
@@ -47,10 +50,12 @@ fun rememberColorSchemeFromCoverArt(
 	val loader = koinInject<ImageLoader>()
 	val model = remember(coverArtUri) {
 		val cacheKey = coverArtId?.let { accountStore.coverCacheKey(accountSession.accountId, it) }
+		val paletteKey = cacheKey?.let { "$it#palette" }
 		ImageRequest.Builder(coilPlatformContext)
 			.data(coverArtUri)
-			.memoryCacheKey(cacheKey)
-			.placeholderMemoryCacheKey(cacheKey)
+			.size(128, 128)
+			.allowHardware(false)
+			.memoryCacheKey(paletteKey)
 			.diskCacheKey(cacheKey)
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
@@ -59,15 +64,19 @@ fun rememberColorSchemeFromCoverArt(
 	val dominantColorState = rememberDominantColorState(cacheSize = 4)
 
 	LaunchedEffect(model) {
+		if (coverArtUri == null) return@LaunchedEffect
 		val result = loader.execute(model)
-		result.image?.toImageBitmap()?.let { imageBitmap ->
+		val imageBitmap = withContext(Dispatchers.Default) {
+			result.image?.toImageBitmap()
+		}
+		if (imageBitmap != null) {
 			dominantColorState.updateFrom(imageBitmap)
 		}
 	}
 
 	val preferenceManager = koinInject<PreferenceManager>()
 	val inDarkTheme = isSystemInDarkTheme()
-	val isDark = remember(forceDark, preferenceManager.themeMode) {
+	val isDark = remember(forceDark, preferenceManager.themeMode, inDarkTheme) {
 		forceDark || when (preferenceManager.themeMode) {
 			ThemeMode.System -> inDarkTheme
 			ThemeMode.Dark -> true

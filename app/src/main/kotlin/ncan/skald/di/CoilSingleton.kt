@@ -21,6 +21,8 @@ import coil3.request.SuccessResult
 import coil3.request.transitionFactory
 import coil3.serviceLoaderEnabled
 import coil3.size.Dimension
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ncan.skald.domain.accounts.AccountSession
 import ncan.skald.domain.accounts.AccountStore
 import ncan.skald.preferences.AccountPreferences
@@ -52,19 +54,32 @@ class CoilSingleton(
 	@OptIn(ExperimentalCoilApi::class)
 	private val networkFetcher = KtorNetworkFetcherFactory(networkClient)
 
+	private fun isUsableMemoryHit(request: ImageRequest, requiredPx: Int): Boolean {
+		if (!request.memoryCachePolicy.readEnabled) return false
+		val rawKey = request.memoryCacheKey ?: return false
+		val memoryKey = MemoryCache.Key(rawKey, request.memoryCacheKeyExtras)
+		val cached = caches.memoryCache[memoryKey] ?: return false
+		return caches.coverResolutions.canReuse(memoryKey, cached.image.width, cached.image.height, requiredPx)
+	}
+
+	private fun targetBucketPx(width: Dimension): Int? =
+		(width as? Dimension.Pixels)?.let { pixels -> SIZES.minBy { abs(it - pixels.px) } }
+
 	// https://slack-chats.kotlinlang.org/t/8294624/hi-i-m-using-coil-to-load-images-in-compose-and-i-need-to-se
 	private inner class SizeInterceptor : Interceptor {
-		private val sizes = listOf(50, 100, 200, 512, 1024, 4096)
-
 		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
 			val request = chain.request
 			val width = chain.size.width
-			val targetPx = (width as? Dimension.Pixels)?.let { pixels -> sizes.minBy { abs(it - pixels.px) } }
-			val sizedRequest = if (width is Dimension.Pixels && request.data is String) {
-				val url = (request.data as String).replace(
-					Regex("[?&]size=[0-9]+"), ""
-				)
+			val targetPx = targetBucketPx(width)
+			val requiredPx = targetPx ?: CoverResolutionTracker.ORIGINAL_PX
 
+			// Fast path: if RAM already holds a high-enough bitmap, skip URL parsing and disk I/O
+			if (isUsableMemoryHit(request, requiredPx)) {
+				return chain.proceed()
+			}
+
+			val sizedRequest = if (width is Dimension.Pixels && request.data is String) {
+				val url = (request.data as String).replace(SIZE_PARAM_REGEX, "")
 				val targetSize = targetPx.toString()
 
 				val uri = url.toUri()
@@ -84,18 +99,20 @@ class CoilSingleton(
 				)
 				val sizedCacheKey = accountPrefix + sized.cacheKey
 
-				val diskCache = caches.diskCache
-				val (finalData, finalCacheKey) = when {
-					diskCache.openSnapshot(sizedCacheKey)?.use { true } == true -> {
-						sized.url.toUri() to sizedCacheKey
-					}
+				val (finalData, finalCacheKey) = withContext(Dispatchers.IO) {
+					val diskCache = caches.diskCache
+					when {
+						diskCache.openSnapshot(sizedCacheKey)?.use { true } == true -> {
+							sized.url.toUri() to sizedCacheKey
+						}
 
-					baseKey != null && diskCache.openSnapshot(baseKey)?.use { true } == true -> {
-						request.data to baseKey
-					}
+						baseKey != null && diskCache.openSnapshot(baseKey)?.use { true } == true -> {
+							request.data to baseKey
+						}
 
-					else -> {
-						sized.url.toUri() to sizedCacheKey
+						else -> {
+							sized.url.toUri() to sizedCacheKey
+						}
 					}
 				}
 
@@ -114,7 +131,6 @@ class CoilSingleton(
 			val memoryKey = request.memoryCacheKey?.let { MemoryCache.Key(it, request.memoryCacheKeyExtras) }
 				?: return chain.withRequest(sizedRequest).proceed()
 
-			val requiredPx = targetPx ?: CoverResolutionTracker.ORIGINAL_PX
 			val newRequest = guardMemoryRead(sizedRequest, memoryKey, requiredPx)
 			val result = chain.withRequest(newRequest).proceed()
 			if (
@@ -161,6 +177,11 @@ class CoilSingleton(
 	private inner class LocalCoverInterceptor : Interceptor {
 		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
 			val request = chain.request
+			val requiredPx = targetBucketPx(chain.size.width) ?: CoverResolutionTracker.ORIGINAL_PX
+			if (isUsableMemoryHit(request, requiredPx)) {
+				return chain.proceed()
+			}
+
 			val coverId = (request.data as? String)
 				?.toUri()
 				?.getQueryParameter("id")
@@ -168,8 +189,9 @@ class CoilSingleton(
 					?.substringAfter("|", missingDelimiterValue = request.diskCacheKey ?: "")
 					?.substringBefore("#size=")
 
-			val file = coverId?.let(storageManager::getCoverArtFile)
-				?: return chain.proceed()
+			val file = coverId?.let { id ->
+				withContext(Dispatchers.IO) { storageManager.getCoverArtFile(id) }
+			} ?: return chain.proceed()
 
 			return chain.withRequest(
 				request.newBuilder()
@@ -186,6 +208,8 @@ class CoilSingleton(
 	private companion object {
 		const val IMAGE_REQUESTS_PER_HOST = 4
 		const val DEFAULT_CROSSFADE_MS = 200
+		val SIZES = intArrayOf(50, 100, 200, 512, 1024, 4096)
+		val SIZE_PARAM_REGEX = Regex("[?&]size=[0-9]+")
 	}
 
 	val coilImageLoader: ImageLoader by lazy { getImageLoader() }
