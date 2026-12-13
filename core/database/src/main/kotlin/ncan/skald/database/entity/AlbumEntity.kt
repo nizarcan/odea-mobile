@@ -16,7 +16,14 @@ import kotlin.time.Instant
 @Entity(
 	indices = [
 		Index(value = ["artistId"]),
-		Index(value = ["starredAt"])
+		Index(value = ["starredAt"]),
+		Index(value = ["lastPlayedAt"]),
+		Index(value = ["createdAt"]),
+		Index(value = ["playCount"]),
+		Index(value = ["artistName"]),
+		Index(value = ["year"]),
+		Index(value = ["name"]),
+		Index(value = ["genre"])
 	]
 )
 data class AlbumEntity(

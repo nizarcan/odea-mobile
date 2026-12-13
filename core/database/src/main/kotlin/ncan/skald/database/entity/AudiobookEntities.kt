@@ -38,7 +38,6 @@ data class SeriesEntity(
 @Entity(
 	primaryKeys = ["albumId", "seriesId"],
 	indices = [
-		Index(value = ["albumId"]),
 		Index(value = ["seriesId"])
 	]
 )
@@ -48,7 +47,11 @@ data class BookSeriesCrossRef(
 	val sequence: String? = null
 )
 
-@Entity
+@Entity(
+	indices = [
+		Index(value = ["isFinished", "lastUpdate"])
+	]
+)
 data class BookProgressEntity(
 	@PrimaryKey val albumId: String,
 	val currentTime: Duration,

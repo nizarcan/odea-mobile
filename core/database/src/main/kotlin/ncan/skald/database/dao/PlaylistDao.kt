@@ -18,13 +18,14 @@ import kotlinx.coroutines.flow.Flow
 import ncan.skald.database.entity.PlayableSongRow
 import ncan.skald.database.entity.PlaylistEntity
 import ncan.skald.database.entity.PlaylistSongCrossRef
+import ncan.skald.database.entity.SongEntity
 import ncan.skald.database.relation.PlaylistWithSongs
 import ncan.skald.util.Logger
 
 @Dao
 interface PlaylistDao {
 	@Transaction
-	@RawQuery
+	@RawQuery(observedEntities = [PlaylistEntity::class, PlaylistSongCrossRef::class, SongEntity::class])
 	fun getPlaylistsByQuery(query: RoomRawQuery): PagingSource<Int, PlaylistWithSongs>
 
 	@RawQuery
@@ -62,6 +63,9 @@ interface PlaylistDao {
 	@Query("DELETE FROM PlaylistEntity WHERE playlistId = :playlistId")
 	suspend fun deletePlaylist(playlistId: String)
 
+	@Query("DELETE FROM PlaylistEntity WHERE playlistId IN (:playlistIds)")
+	suspend fun deletePlaylistsByIds(playlistIds: List<String>)
+
 	@Query("DELETE FROM PlaylistSongCrossRef WHERE playlistId = :playlistId")
 	suspend fun deletePlaylistSongCrossRefs(playlistId: String)
 
@@ -80,9 +84,12 @@ interface PlaylistDao {
 	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchPlaylistsPage(query: String, limit: Int, offset: Int): List<PlaylistEntity>
 
+	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchPlaylistEntities(query: String, limit: Int = 50): List<PlaylistEntity>
+
 	@Transaction
-	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
-	suspend fun searchPlaylistsList(query: String): List<PlaylistWithSongs>
+	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchPlaylistsList(query: String, limit: Int = 50): List<PlaylistWithSongs>
 
 	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchPlaylistCount(query: String): Int
@@ -112,11 +119,9 @@ interface PlaylistDao {
 
 	@Transaction
 	suspend fun deleteObsoletePlaylists(remoteIds: Set<String>) {
-		getAllPlaylistIds().forEach { localId ->
-			if (localId !in remoteIds && !localId.startsWith("local_")) {
-				Logger.w("PlaylistDao", "playlist $localId no longer exists remotely")
-				deletePlaylist(localId)
-			}
-		}
+		val obsolete = getAllPlaylistIds().filter { it !in remoteIds && !it.startsWith("local_") }
+		if (obsolete.isEmpty()) return
+		Logger.w("PlaylistDao", "deleting ${obsolete.size} obsolete playlists")
+		obsolete.chunked(500).forEach { deletePlaylistsByIds(it) }
 	}
 }

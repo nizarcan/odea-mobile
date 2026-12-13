@@ -16,13 +16,15 @@ import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 import ncan.skald.database.entity.AlbumEntity
+import ncan.skald.database.entity.SongEntity
 import ncan.skald.database.relation.AlbumWithSongs
 import ncan.skald.util.Logger
 import kotlin.time.Instant
 
 @Dao
 interface AlbumDao {
-	@RawQuery
+	@Transaction
+	@RawQuery(observedEntities = [AlbumEntity::class, SongEntity::class])
 	fun getAlbumsByQuery(query: RoomRawQuery): PagingSource<Int, AlbumWithSongs>
 
 	@RawQuery
@@ -129,9 +131,12 @@ interface AlbumDao {
 	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchAlbumsPage(query: String, limit: Int, offset: Int): List<AlbumEntity>
 
+	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchAlbumEntities(query: String, limit: Int = 50): List<AlbumEntity>
+
 	@Transaction
-	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
-	suspend fun searchAlbumsList(query: String): List<AlbumWithSongs>
+	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchAlbumsList(query: String, limit: Int = 50): List<AlbumWithSongs>
 
 	@Query("SELECT COUNT(*) FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchAlbumCount(query: String): Int
@@ -148,11 +153,17 @@ interface AlbumDao {
 	@Query("DELETE FROM AlbumEntity WHERE albumId = :albumId")
 	suspend fun deleteAlbum(albumId: String)
 
+	@Query("DELETE FROM AlbumEntity WHERE albumId IN (:albumIds)")
+	suspend fun deleteAlbumsByIds(albumIds: List<String>)
+
 	@Query("DELETE FROM AlbumEntity")
 	suspend fun clearAllAlbums()
 
 	@Query("SELECT albumId FROM AlbumEntity")
 	suspend fun getAllAlbumIds(): List<String>
+
+	@Query("SELECT * FROM AlbumEntity WHERE albumId IN (:ids)")
+	suspend fun getAlbumEntitiesByIds(ids: List<String>): List<AlbumEntity>
 
 	@Transaction
 	@Query("SELECT * FROM AlbumEntity WHERE albumId IN (:ids)")
@@ -160,11 +171,9 @@ interface AlbumDao {
 
 	@Transaction
 	suspend fun deleteObsoleteAlbums(remoteIds: Set<String>) {
-		getAllAlbumIds().forEach { localId ->
-			if (localId !in remoteIds) {
-				Logger.w("AlbumDao", "album $localId no longer exists remotely")
-				deleteAlbum(localId)
-			}
-		}
+		val obsolete = getAllAlbumIds().filter { it !in remoteIds }
+		if (obsolete.isEmpty()) return
+		Logger.w("AlbumDao", "deleting ${obsolete.size} obsolete albums")
+		obsolete.chunked(500).forEach { deleteAlbumsByIds(it) }
 	}
 }

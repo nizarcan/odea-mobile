@@ -59,8 +59,8 @@ interface ArtistDao {
 	@Query("SELECT * FROM ArtistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchArtistsPage(query: String, limit: Int, offset: Int): List<ArtistEntity>
 
-	@Query("SELECT * FROM ArtistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
-	suspend fun searchArtistsList(query: String): List<ArtistEntity>
+	@Query("SELECT * FROM ArtistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchArtistsList(query: String, limit: Int = 50): List<ArtistEntity>
 
 	@Query("SELECT COUNT(*) FROM ArtistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchArtistCount(query: String): Int
@@ -77,6 +77,9 @@ interface ArtistDao {
 	@Query("DELETE FROM ArtistEntity WHERE artistId = :artistId")
 	suspend fun deleteArtist(artistId: String)
 
+	@Query("DELETE FROM ArtistEntity WHERE artistId IN (:artistIds)")
+	suspend fun deleteArtistsByIds(artistIds: List<String>)
+
 	@Query("DELETE FROM ArtistEntity")
 	suspend fun clearAllArtists()
 
@@ -88,11 +91,9 @@ interface ArtistDao {
 
 	@Transaction
 	suspend fun deleteObsoleteArtists(remoteIds: Set<String>) {
-		getAllArtistIds().forEach { localId ->
-			if (localId !in remoteIds) {
-				Logger.w("ArtistDao", "artist $localId no longer exists remotely")
-				deleteArtist(localId)
-			}
-		}
+		val obsolete = getAllArtistIds().filter { it !in remoteIds }
+		if (obsolete.isEmpty()) return
+		Logger.w("ArtistDao", "deleting ${obsolete.size} obsolete artists")
+		obsolete.chunked(500).forEach { deleteArtistsByIds(it) }
 	}
 }

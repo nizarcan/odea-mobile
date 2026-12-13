@@ -20,12 +20,12 @@ fun DomainSongListType.toSqlQuery(
 
 	when (this) {
 		is DomainSongListType.ByArtist -> {
-			whereClauses.add("artistId = ?")
+			whereClauses.add("SongEntity.artistId = ?")
 			args.add(artistId)
 		}
 
 		is DomainSongListType.ByGenre -> {
-			whereClauses.add("(genre = ? OR genres LIKE '%' || ? || '%')")
+			whereClauses.add("(SongEntity.genre = ? OR SongEntity.genres LIKE '%' || ? || '%')")
 			args.add(genre)
 			args.add(genre)
 		}
@@ -34,12 +34,12 @@ fun DomainSongListType.toSqlQuery(
 	}
 
 	if (filters.contains(DomainFilter.Starred)) {
-		whereClauses.add("starredAt IS NOT NULL")
+		whereClauses.add("SongEntity.starredAt IS NOT NULL")
 	}
 
 	if (filters.contains(DomainFilter.Downloaded)) {
 		whereClauses.add(
-			"songId IN (SELECT songId FROM DownloadEntity WHERE status = 'DOWNLOADED')",
+			"SongEntity.songId IN (SELECT songId FROM DownloadEntity WHERE status = 'DOWNLOADED')",
 		)
 	}
 
@@ -50,25 +50,31 @@ fun DomainSongListType.toSqlQuery(
 	}
 
 	if (idsOnly) {
-		val sql = "SELECT songId FROM SongEntity$whereSql"
+		val sql = "SELECT SongEntity.songId FROM SongEntity$whereSql"
 		return createRoomRawQuery(sql, args)
 	}
 
+	val joinSql = if (this == DomainSongListType.Newest) {
+		" LEFT JOIN AlbumEntity ON AlbumEntity.albumId = SongEntity.belongsToAlbumId"
+	} else {
+		""
+	}
+
 	var orderBy = when (this) {
-		DomainSongListType.FrequentlyPlayed -> "playCount DESC, LOWER(title) ASC"
-		DomainSongListType.Newest -> "(SELECT AlbumEntity.createdAt FROM AlbumEntity WHERE AlbumEntity.albumId = SongEntity.belongsToAlbumId) DESC, LOWER(title) ASC"
+		DomainSongListType.FrequentlyPlayed -> "SongEntity.playCount DESC, LOWER(SongEntity.title) ASC"
+		DomainSongListType.Newest -> "AlbumEntity.createdAt DESC, LOWER(SongEntity.title) ASC"
 		DomainSongListType.Random -> "RANDOM()"
-		DomainSongListType.Rating -> "COALESCE(userRating, 0) DESC, LOWER(title) ASC"
-		DomainSongListType.Year -> "COALESCE(year, 0) DESC, LOWER(title) ASC"
-		is DomainSongListType.ByArtist -> "playCount DESC, LOWER(title) ASC"
-		is DomainSongListType.ByGenre -> "playCount DESC, LOWER(title) ASC"
+		DomainSongListType.Rating -> "COALESCE(SongEntity.userRating, 0) DESC, LOWER(SongEntity.title) ASC"
+		DomainSongListType.Year -> "COALESCE(SongEntity.year, 0) DESC, LOWER(SongEntity.title) ASC"
+		is DomainSongListType.ByArtist -> "SongEntity.playCount DESC, LOWER(SongEntity.title) ASC"
+		is DomainSongListType.ByGenre -> "SongEntity.playCount DESC, LOWER(SongEntity.title) ASC"
 	}
 
 	if (reversed && (this != DomainSongListType.Random)) {
 		orderBy = orderBy.reverseOrder()
 	}
 
-	val sql = "SELECT * FROM SongEntity$whereSql ORDER BY $orderBy"
+	val sql = "SELECT SongEntity.* FROM SongEntity$joinSql$whereSql ORDER BY $orderBy"
 
 	return createRoomRawQuery(sql, args)
 }

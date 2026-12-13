@@ -6,9 +6,18 @@
 
 package ncan.skald.domain.repository
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import ncan.skald.database.dao.AlbumDao
 import ncan.skald.database.dao.AudiobookDao
 import ncan.skald.database.dao.SongDao
@@ -17,6 +26,7 @@ import ncan.skald.database.mapper.toDomainBook
 import ncan.skald.database.mapper.toDomainSeries
 import ncan.skald.database.mapper.toDomainSeriesRef
 import ncan.skald.database.mapper.toDomainModel
+import ncan.skald.domain.accounts.AccountSession
 import ncan.skald.domain.audiobook.orderSeriesBooks
 import ncan.skald.domain.manager.session.DownloadManager
 import ncan.skald.domain.manager.session.SessionManager
@@ -31,13 +41,24 @@ class BookRepository(
 	private val songDao: SongDao,
 	private val sessionManager: SessionManager,
 	private val progressRepository: ProgressRepository,
-	private val downloadManager: DownloadManager
-) {
+	private val downloadManager: DownloadManager,
+	accountSession: AccountSession
+) : AutoCloseable {
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+	init {
+		accountSession.track(this)
+	}
+
+	override fun close() {
+		scope.cancel()
+	}
+
 	/**
 	 * One entry per album. Series links are combined in a second flow so a book that belongs to
 	 * several series is not duplicated in grids.
 	 */
-	val books: Flow<List<DomainBook>> = combine(
+	val books: SharedFlow<List<DomainBook>> = combine(
 		audiobookDao.getBooks(),
 		audiobookDao.getAllBookSeries()
 	) { rows, seriesLinks ->
@@ -49,10 +70,17 @@ class BookRepository(
 			)
 		}
 	}
+		.flowOn(Dispatchers.Default)
+		.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-	fun book(albumId: String): Flow<DomainBook?> = books.map { list ->
-		list.firstOrNull { it.id == albumId }
+	fun book(albumId: String): Flow<DomainBook?> = combine(
+		audiobookDao.observeBook(albumId),
+		audiobookDao.observeBookSeries(albumId)
+	) { row, seriesLinks ->
+		row?.toDomainBook(series = seriesLinks.map { it.toDomainSeriesRef() })
 	}
+		.flowOn(Dispatchers.Default)
+		.distinctUntilChanged()
 
 	suspend fun album(albumId: String): DomainAlbum? =
 		albumDao.getAlbumById(albumId)?.toDomainModel()
@@ -85,15 +113,30 @@ class BookRepository(
 
 class SeriesRepository(
 	private val audiobookDao: AudiobookDao,
-	private val bookRepository: BookRepository
-) {
-	val series: Flow<List<DomainSeries>> = combine(
+	private val bookRepository: BookRepository,
+	accountSession: AccountSession
+) : AutoCloseable {
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+	init {
+		accountSession.track(this)
+	}
+
+	override fun close() {
+		scope.cancel()
+	}
+
+	val series: SharedFlow<List<DomainSeries>> = combine(
 		audiobookDao.getSeries(),
 		bookRepository.books
 	) { entities, books ->
-		val booksBySeries = books
-			.flatMap { book -> book.series.map { series -> series.id to book } }
-			.groupBy({ it.first }, { it.second })
+		val booksBySeries = buildMap<String, MutableList<DomainBook>> {
+			for (book in books) {
+				for (seriesRef in book.series) {
+					getOrPut(seriesRef.id) { mutableListOf() }.add(book)
+				}
+			}
+		}
 
 		entities.mapNotNull { entity ->
 			val inSeries = booksBySeries[entity.seriesId].orEmpty().distinctBy { it.id }
@@ -102,33 +145,54 @@ class SeriesRepository(
 			entity.toDomainSeries(books = orderSeriesBooks(inSeries, entity.seriesId))
 		}
 	}
+		.flowOn(Dispatchers.Default)
+		.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-	fun series(seriesId: String): Flow<DomainSeries?> = series.map { list ->
-		list.firstOrNull { it.id == seriesId }
-	}
+	fun series(seriesId: String): Flow<DomainSeries?> = series
+		.map { list -> list.firstOrNull { it.id == seriesId } }
+		.distinctUntilChanged()
 }
 
 class AuthorRepository(
 	private val audiobookDao: AudiobookDao,
-	private val bookRepository: BookRepository
-) {
-	val authors: Flow<List<DomainAuthor>> = combine(
+	private val bookRepository: BookRepository,
+	accountSession: AccountSession
+) : AutoCloseable {
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+	init {
+		accountSession.track(this)
+	}
+
+	override fun close() {
+		scope.cancel()
+	}
+
+	val authors: SharedFlow<List<DomainAuthor>> = combine(
 		audiobookDao.getAuthors(),
 		bookRepository.books
 	) { entities, books ->
-		entities.mapNotNull { entity ->
-			val authored = books.filter { book ->
-				book.authors.any { it.id == entity.artistId }
+		val booksByAuthor = buildMap<String, MutableList<DomainBook>> {
+			for (book in books) {
+				for (author in book.authors) {
+					getOrPut(author.id) { mutableListOf() }.add(book)
+				}
 			}
+		}
+
+		entities.mapNotNull { entity ->
+			val authored = booksByAuthor[entity.artistId].orEmpty().distinctBy { it.id }
 			if (authored.isEmpty()) return@mapNotNull null
 
 			entity.toDomainAuthor(books = authored)
 		}
 	}
+		.flowOn(Dispatchers.Default)
+		.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-	fun author(artistId: String): Flow<DomainAuthor?> = authors.map { list ->
-		list.firstOrNull { it.id == artistId }
-	}
+	fun author(artistId: String): Flow<DomainAuthor?> = authors
+		.map { list -> list.firstOrNull { it.id == artistId } }
+		.distinctUntilChanged()
 }
 
 data class HomeShelf(
@@ -150,16 +214,32 @@ class HomeRepository(
 		if (!force) cachedShelves?.let { return it }
 
 		val server = sessionManager.audiobooks ?: return emptyList()
-		val shelves = runCatching { server.getPersonalizedShelves() }.getOrDefault(emptyList())
-		val booksById = audiobookDao.getBooksOnce().associate { it.albumId to it.toDomainBook() }
-
-		val mapped = shelves
+		val shelves = runCatching { server.getPersonalizedShelves() }
+			.getOrDefault(emptyList())
 			.filterNot { it.id == "continue-listening" }
-			.mapNotNull { shelf ->
-				val books = shelf.albumIds.mapNotNull(booksById::get)
-				if (books.isEmpty()) return@mapNotNull null
-				HomeShelf(id = shelf.id, label = shelf.label, books = books)
-			}
+
+		val requestedIds = shelves.flatMap { it.albumIds }.distinct()
+		if (requestedIds.isEmpty()) {
+			cachedShelves = emptyList()
+			return emptyList()
+		}
+
+		val rows = requestedIds.chunked(500).flatMap { audiobookDao.getBooksByIds(it) }
+		val seriesByAlbum = requestedIds.chunked(500)
+			.flatMap { audiobookDao.getBookSeriesByAlbumIds(it) }
+			.groupBy { it.albumId }
+
+		val booksById = rows.associate { row ->
+			row.albumId to row.toDomainBook(
+				series = seriesByAlbum[row.albumId].orEmpty().map { it.toDomainSeriesRef() }
+			)
+		}
+
+		val mapped = shelves.mapNotNull { shelf ->
+			val books = shelf.albumIds.mapNotNull(booksById::get)
+			if (books.isEmpty()) return@mapNotNull null
+			HomeShelf(id = shelf.id, label = shelf.label, books = books)
+		}
 
 		cachedShelves = mapped
 		return mapped

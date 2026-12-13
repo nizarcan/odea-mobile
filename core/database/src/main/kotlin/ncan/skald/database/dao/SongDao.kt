@@ -166,8 +166,8 @@ interface SongDao {
 	@Query("SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchPlayableSongsPage(query: String, limit: Int, offset: Int): List<PlayableSongRow>
 
-	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
-	suspend fun searchSongsList(query: String): List<SongEntity>
+	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
+	suspend fun searchSongsList(query: String, limit: Int = 50): List<SongEntity>
 
 	@Query("SELECT COUNT(*) FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchSongCount(query: String): Int
@@ -188,25 +188,34 @@ interface SongDao {
 	""")
 	suspend fun getAlbumPlayableSongs(albumId: String, limit: Int, offset: Int): List<PlayableSongRow>
 
+	@Query("""
+		SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists
+		FROM SongEntity
+		WHERE artistId = :artistId
+		ORDER BY belongsToAlbumId, discNumber, trackNumber, title COLLATE NOCASE
+	""")
+	suspend fun getArtistPlayableSongs(artistId: String): List<PlayableSongRow>
+
+	@Query("DELETE FROM SongEntity WHERE songId IN (:songIds)")
+	suspend fun deleteSongsByIds(songIds: List<String>)
+
 	@Transaction
 	suspend fun updateSongsByAlbumId(albumId: String, remoteSongs: List<SongEntity>) {
-		val remoteIds = remoteSongs.map { it.songId }.toSet()
-		getSongsByAlbumId(albumId).forEach { localSong ->
-			if (localSong.songId !in remoteIds) {
-				Logger.w("SongDao", "song ${localSong.songId} no longer belongs to album $albumId")
-				deleteSong(localSong.songId)
-			}
+		val remoteIds = remoteSongs.mapTo(HashSet()) { it.songId }
+		val obsolete = getSongsByAlbumId(albumId)
+			.mapNotNull { localSong -> localSong.songId.takeIf { it !in remoteIds } }
+		if (obsolete.isNotEmpty()) {
+			Logger.w("SongDao", "deleting ${obsolete.size} obsolete songs from album $albumId")
+			obsolete.chunked(500).forEach { deleteSongsByIds(it) }
 		}
 		insertSongs(remoteSongs)
 	}
 
 	@Transaction
 	suspend fun deleteObsoleteSongs(remoteIds: Set<String>) {
-		getAllSongIds().forEach { localId ->
-			if (localId !in remoteIds) {
-				Logger.w("SongDao", "song $localId no longer exists remotely")
-				deleteSong(localId)
-			}
-		}
+		val obsolete = getAllSongIds().filter { it !in remoteIds }
+		if (obsolete.isEmpty()) return
+		Logger.w("SongDao", "deleting ${obsolete.size} obsolete songs")
+		obsolete.chunked(500).forEach { deleteSongsByIds(it) }
 	}
 }

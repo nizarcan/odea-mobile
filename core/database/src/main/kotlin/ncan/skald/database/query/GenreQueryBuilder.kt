@@ -9,16 +9,37 @@ package ncan.skald.database.query
 import androidx.room3.RoomRawQuery
 
 fun toGenreSqlQuery(): RoomRawQuery {
-	val albumMatch =
-		"(AlbumEntity.genre = GenreEntity.genreName " +
-			"OR AlbumEntity.genres LIKE '%' || GenreEntity.genreName || '%')"
-	val sql = "SELECT GenreEntity.*, " +
-		"(SELECT AlbumEntity.coverArtId FROM AlbumEntity " +
-		"WHERE $albumMatch AND AlbumEntity.coverArtId IS NOT NULL LIMIT 1) AS firstCoverArtId, " +
-		"(SELECT AlbumEntity.coverArtId FROM AlbumEntity " +
-		"WHERE $albumMatch AND AlbumEntity.coverArtId IS NOT NULL LIMIT 1 OFFSET 1) AS secondCoverArtId " +
-		"FROM GenreEntity WHERE EXISTS (" +
-		"SELECT 1 FROM AlbumEntity WHERE $albumMatch" +
-		") ORDER BY albumCount DESC"
+	val sql = """
+		SELECT
+			g.*,
+			covers.firstCoverArtId,
+			covers.secondCoverArtId
+		FROM GenreEntity g
+		INNER JOIN (
+			SELECT
+				genreName,
+				MAX(CASE WHEN rn = 1 THEN coverArtId END) AS firstCoverArtId,
+				MAX(CASE WHEN rn = 2 THEN coverArtId END) AS secondCoverArtId
+			FROM (
+				SELECT
+					ge.genreName AS genreName,
+					a.coverArtId AS coverArtId,
+					CASE
+						WHEN a.coverArtId IS NOT NULL THEN
+							ROW_NUMBER() OVER (
+								PARTITION BY ge.genreName, CASE WHEN a.coverArtId IS NOT NULL THEN 1 ELSE 0 END
+								ORDER BY a.albumId
+							)
+						ELSE 0
+					END AS rn
+				FROM GenreEntity ge
+				INNER JOIN AlbumEntity a
+					ON a.genre = ge.genreName
+					OR a.genres LIKE '%' || ge.genreName || '%'
+			)
+			GROUP BY genreName
+		) covers ON covers.genreName = g.genreName
+		ORDER BY g.albumCount DESC
+	""".trimIndent()
 	return createRoomRawQuery(sql, emptyList())
 }

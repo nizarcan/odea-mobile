@@ -29,6 +29,9 @@ interface GenreDao {
 	@Query("DELETE FROM GenreEntity WHERE genreName = :genreName")
 	suspend fun deleteGenre(genreName: String)
 
+	@Query("DELETE FROM GenreEntity WHERE genreName IN (:genreNames)")
+	suspend fun deleteGenresByNames(genreNames: List<String>)
+
 	@Query("DELETE FROM GenreEntity")
 	suspend fun clearAllGenres()
 
@@ -37,11 +40,9 @@ interface GenreDao {
 
 	@Transaction
 	suspend fun deleteObsoleteGenres(remoteNames: Set<String>) {
-		getAllGenreNames().forEach { localName ->
-			if (localName !in remoteNames) {
-				Logger.w("GenreDao", "genre $localName no longer exists remotely")
-				deleteGenre(localName)
-			}
-		}
+		val obsolete = getAllGenreNames().filter { it !in remoteNames }
+		if (obsolete.isEmpty()) return
+		Logger.w("GenreDao", "deleting ${obsolete.size} obsolete genres")
+		obsolete.chunked(500).forEach { deleteGenresByNames(it) }
 	}
 }

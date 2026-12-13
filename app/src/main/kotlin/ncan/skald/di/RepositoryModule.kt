@@ -8,6 +8,7 @@ package ncan.skald.di
 
 import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import ncan.skald.domain.accounts.AccountSession
 import ncan.skald.domain.repository.AlbumRepository
 import ncan.skald.domain.repository.ArtistRepository
@@ -33,9 +34,9 @@ val repositoryModule = module {
 		scopedOf(::AlbumRepository)
 		scopedOf(::ArtistRepository)
 		scopedOf(::AudiobookChapterRepository)
-		scopedOf(::BookRepository)
-		scopedOf(::SeriesRepository)
-		scopedOf(::AuthorRepository)
+		scopedOf(::BookRepository).onClose { it?.close() }
+		scopedOf(::SeriesRepository).onClose { it?.close() }
+		scopedOf(::AuthorRepository).onClose { it?.close() }
 		scopedOf(::HomeRepository)
 		scopedOf(::CollectionRepository)
 		scopedOf(::DbRepository)

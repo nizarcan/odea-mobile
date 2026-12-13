@@ -12,7 +12,10 @@ import androidx.room3.Index
 
 @Entity(
 	primaryKeys = ["playlistId", "songId", "position"],
-	indices = [Index(value = ["songId"])],
+	indices = [
+		Index(value = ["songId"]),
+		Index(value = ["playlistId", "position", "songId"])
+	],
 	foreignKeys = [
 		ForeignKey(
 			entity = PlaylistEntity::class,

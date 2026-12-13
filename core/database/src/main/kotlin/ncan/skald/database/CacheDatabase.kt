@@ -39,7 +39,7 @@ import ncan.skald.database.entity.SongEntity
 import ncan.skald.database.entity.SyncActionEntity
 
 @Database(
-	version = 30,
+	version = 31,
 	entities = [
 		AlbumEntity::class,
 		ArtistEntity::class,
@@ -62,7 +62,8 @@ import ncan.skald.database.entity.SyncActionEntity
 		AutoMigration(from = 26, to = 27),
 		AutoMigration(from = 27, to = 28),
 		AutoMigration(from = 28, to = 29),
-		AutoMigration(from = 29, to = 30)
+		AutoMigration(from = 29, to = 30),
+		AutoMigration(from = 30, to = 31)
 	]
 )
 @ColumnTypeConverters(Converters::class)

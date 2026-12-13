@@ -15,7 +15,9 @@ import androidx.paging.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 fun <Entity : Any, Domain : Any> createPagedFlow(
@@ -48,11 +50,8 @@ fun <Value : Any> createRandomPagingSourceFactory(
 	fetchByIds: suspend (List<String>) -> List<Value>
 ): () -> PagingSource<Int, Value> {
 	return {
-		val shuffledIds = runBlocking(Dispatchers.Default) {
-			getIds().shuffled()
-		}
 		IdArrayPagingSource(
-			ids = shuffledIds,
+			loadIds = { withContext(Dispatchers.Default) { getIds().shuffled() } },
 			getId = getId,
 			fetchByIds = fetchByIds
 		)
@@ -60,10 +59,20 @@ fun <Value : Any> createRandomPagingSourceFactory(
 }
 
 class IdArrayPagingSource<Value : Any>(
-	private val ids: List<String>,
+	private val loadIds: suspend () -> List<String>,
 	private val getId: (Value) -> String,
 	private val fetchByIds: suspend (List<String>) -> List<Value>
 ) : PagingSource<Int, Value>() {
+	private val idsMutex = Mutex()
+	@Volatile
+	private var cachedIds: List<String>? = null
+
+	private suspend fun getOrLoadIds(): List<String> {
+		cachedIds?.let { return it }
+		return idsMutex.withLock {
+			cachedIds ?: loadIds().also { cachedIds = it }
+		}
+	}
 
 	override fun getRefreshKey(state: PagingState<Int, Value>): Int? {
 		return state.anchorPosition?.let { anchorPosition ->
@@ -73,13 +82,18 @@ class IdArrayPagingSource<Value : Any>(
 	}
 
 	override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Value> {
-		val start = params.key ?: 0
-		val end = minOf(start + params.loadSize, ids.size)
-		val pageIds = ids.subList(start.coerceAtMost(end), end)
-
 		return try {
+			val ids = getOrLoadIds()
+			val start = params.key ?: 0
+			val end = minOf(start + params.loadSize, ids.size)
+			val pageIds = ids.subList(start.coerceAtMost(end), end)
+
 			val order = pageIds.withIndex().associate { (i, id) -> id to i }
-			val items = fetchByIds(pageIds).sortedBy { order[getId(it)] ?: Int.MAX_VALUE }
+			val items = if (pageIds.isEmpty()) {
+				emptyList()
+			} else {
+				fetchByIds(pageIds).sortedBy { order[getId(it)] ?: Int.MAX_VALUE }
+			}
 
 			LoadResult.Page(
 				data = items,

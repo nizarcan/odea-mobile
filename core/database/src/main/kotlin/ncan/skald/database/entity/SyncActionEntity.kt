@@ -8,6 +8,7 @@ package ncan.skald.database.entity
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -44,7 +45,11 @@ data class ProgressSyncContent(
 	val updatedAtMs: Long = 0L
 )
 
-@Entity
+@Entity(
+	indices = [
+		Index(value = ["actionType", "itemId"])
+	]
+)
 data class SyncActionEntity(
 	@PrimaryKey(autoGenerate = true) val id: Int = 0,
 	val actionType: SyncActionType,

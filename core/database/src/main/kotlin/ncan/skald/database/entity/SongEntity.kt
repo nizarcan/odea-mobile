@@ -22,7 +22,10 @@ import kotlin.time.Instant
 	indices = [
 		Index(value = ["belongsToAlbumId"]),
 		Index(value = ["artistId"]),
-		Index(value = ["starredAt"])
+		Index(value = ["starredAt"]),
+		Index(value = ["playCount"]),
+		Index(value = ["coverArtId"]),
+		Index(value = ["belongsToAlbumId", "discNumber", "trackNumber"])
 	]
 )
 data class SongEntity(
