@@ -10,7 +10,7 @@ plugins {
 	alias(libs.plugins.kotlin.serialization)
 }
 
-configurations.all {
+configurations.configureEach {
 	// remove material 2
 	exclude(group = "org.jetbrains.compose.material", module = "material")
 	exclude(group = "androidx.compose.material", module = "material")
@@ -18,8 +18,10 @@ configurations.all {
 	resolutionStrategy.cacheChangingModulesFor(1, "hours")
 }
 
-val isTaskRelease =
-	gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+val includeGitInfo = providers.gradleProperty("includeGitInfo")
+	.map(String::toBoolean)
+	.orElse(providers.environmentVariable("CI").map { true })
+	.getOrElse(false)
 
 android {
 	namespace = "ncan.skald"
@@ -45,13 +47,6 @@ android {
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		versionCode = 4
 		versionName = "v0.2.2"
-
-		ndk {
-			abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
-			if (!isTaskRelease) {
-				abiFilters.addAll(listOf("x86_64", "x86"))
-			}
-		}
 	}
 
 	signingConfigs {
@@ -67,12 +62,21 @@ android {
 		release {
 			optimization.enable = true
 			signingConfig = signingConfigs.findByName("release")?.takeIf { it.storeFile != null }
-			proguardFiles("proguard-rules.pro")
+			proguardFiles(
+				getDefaultProguardFile("proguard-android-optimize.txt"),
+				"proguard-rules.pro"
+			)
+			ndk {
+				abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+			}
 		}
 
 		debug {
 			applicationIdSuffix = ".debug"
 			resValue("string", "app_name", "Skald (Dev)")
+			ndk {
+				abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86"))
+			}
 		}
 	}
 
@@ -86,11 +90,15 @@ android {
 			"\"$escaped\""
 		} ?: "null"
 
-		fun git(vararg args: String): String? = runCatching {
-			providers.exec {
-				commandLine("git", *args)
-			}.standardOutput.asText.get().takeIf { it.isNotBlank() }
-		}.getOrNull()
+		fun git(vararg args: String): String? = if (!includeGitInfo) {
+			null
+		} else {
+			runCatching {
+				providers.exec {
+					commandLine("git", *args)
+				}.standardOutput.asText.get().takeIf { it.isNotBlank() }
+			}.getOrNull()
+		}
 
 		val commitHash = git("rev-parse", "HEAD")
 		val commitMessage = git("log", "-1", "--pretty=%B")
@@ -127,10 +135,6 @@ android {
 			excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
 			excludes += "/org/bouncycastle/**"
 			excludes += "/META-INF/{AL2.0,LGPL2.1}"
-		}
-
-		jniLibs {
-			keepDebugSymbols.add("**/*.so")
 		}
 	}
 
@@ -197,6 +201,7 @@ dependencies {
 	implementation(libs.androidx.recyclerview)
 	implementation(libs.androidx.browser)
 	implementation(libs.androidx.work.runtime.ktx)
+	implementation(libs.androidx.profileinstaller)
 
 	// Kotlinx
 	implementation(libs.kotlinx.datetime)
@@ -214,7 +219,6 @@ dependencies {
 
 	// Compose 3rd party
 	implementation(libs.kmpalette.core)
-	implementation(libs.kmpalette.network)
 	implementation(libs.materialKolor)
 	implementation(libs.composePipette)
 	implementation(libs.multiplatformSettings)
