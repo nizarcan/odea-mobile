@@ -43,9 +43,11 @@ fun filterBooks(books: List<DomainBook>, filter: BookFilter): List<DomainBook> =
 	books.filter { it.matchesFilter(filter) }
 
 fun sortBooks(books: List<DomainBook>, sort: BookSort): List<DomainBook> = when (sort) {
-	BookSort.Title -> books.sortedBy { it.title.lowercase() }
+	BookSort.Title -> books.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 	BookSort.Author -> books.sortedWith(
-		compareBy({ it.authors.firstOrNull()?.name?.lowercase() ?: "" }, { it.title.lowercase() })
+		compareBy<DomainBook, String>(String.CASE_INSENSITIVE_ORDER) {
+			it.authors.firstOrNull()?.name ?: ""
+		}.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
 	)
 
 	BookSort.RecentlyAdded -> books.sortedByDescending { it.addedAt }
@@ -65,13 +67,14 @@ fun DomainBook.sequenceIn(seriesId: String? = null): String? =
 	series.firstOrNull { it.id == seriesId }?.sequence
 		?: series.firstOrNull()?.sequence
 
-fun orderSeriesBooks(books: List<DomainBook>, seriesId: String? = null): List<DomainBook> =
-	books.sortedWith(
-		compareBy(
-			{ sequenceSortKey(it.sequenceIn(seriesId)) ?: Double.MAX_VALUE },
-			{ it.title.lowercase() }
-		)
+fun orderSeriesBooks(books: List<DomainBook>, seriesId: String? = null): List<DomainBook> {
+	if (books.size <= 1) return books
+	val keys = books.associateWith { sequenceSortKey(it.sequenceIn(seriesId)) ?: Double.MAX_VALUE }
+	return books.sortedWith(
+		compareBy<DomainBook> { keys.getValue(it) }
+			.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
 	)
+}
 
 /** The book the series page offers to continue with, and whether it is a resume. */
 data class SeriesNextUp(

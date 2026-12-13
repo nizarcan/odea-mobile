@@ -31,14 +31,30 @@ public class AccountPreferences(
 		defaultValue = emptyList()
 	)
 
-	fun customHeadersMap(): Map<String, String> = buildMap {
-		for (line in customHeaders.lines()) {
-			val parts = line.split(":", limit = 2)
-			if (parts.size < 2) continue
+	@Volatile
+	private var cachedHeadersRaw: String? = null
+	@Volatile
+	private var cachedHeadersMap: Map<String, String> = emptyMap()
 
-			val key = parts[0].trim()
-			val value = parts[1].trim()
-			if (key.isNotEmpty() && value.isNotEmpty()) put(key, value)
+	fun customHeadersMap(): Map<String, String> {
+		val raw = customHeaders
+		if (raw == cachedHeadersRaw) return cachedHeadersMap
+		val parsed = if (raw.isBlank()) {
+			emptyMap()
+		} else {
+			buildMap {
+				for (line in raw.lines()) {
+					val parts = line.split(":", limit = 2)
+					if (parts.size < 2) continue
+
+					val key = parts[0].trim()
+					val value = parts[1].trim()
+					if (key.isNotEmpty() && value.isNotEmpty()) put(key, value)
+				}
+			}
 		}
+		cachedHeadersMap = parsed
+		cachedHeadersRaw = raw
+		return parsed
 	}
 }

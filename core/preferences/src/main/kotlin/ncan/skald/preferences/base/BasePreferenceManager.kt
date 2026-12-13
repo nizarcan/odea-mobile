@@ -107,7 +107,6 @@ abstract class BasePreferenceManager(
 		key: String?,
 		defaultValue: T
 	): PreferenceProvider<T> {
-		val json = Json { ignoreUnknownKeys = true }
 		return PreferenceProvider(
 			key = key,
 			defaultValue = defaultValue,
@@ -115,13 +114,13 @@ abstract class BasePreferenceManager(
 				val raw = settings.getString(k, "")
 				if (raw.isBlank()) default
 				else try {
-					json.decodeFromString<T>(raw)
+					sharedJson.decodeFromString<T>(raw)
 				} catch (_: Exception) {
 					default
 				}
 			},
 			setter = { k, newValue ->
-				settings.putString(k, json.encodeToString(newValue))
+				settings.putString(k, sharedJson.encodeToString(newValue))
 			}
 		)
 	}
@@ -137,23 +136,25 @@ abstract class BasePreferenceManager(
 
 	protected class Preferences<T>(
 		private val key: String,
-		defaultValue: T,
-		getter: Getter<T>,
+		private val defaultValue: T,
+		private val getter: Getter<T>,
 		private val setter: Setter<T>
 	) {
-		private var value by mutableStateOf(getter(key, defaultValue))
+		private val state by lazy(LazyThreadSafetyMode.PUBLICATION) {
+			mutableStateOf(getter(key, defaultValue))
+		}
 
 		operator fun getValue(
 			thisRef: Any,
 			property: KProperty<*>
-		) = value
+		): T = state.value
 
 		operator fun setValue(
 			thisRef: Any,
 			property: KProperty<*>,
 			value: T
 		) {
-			this.value = value
+			state.value = value
 			setter(key, value)
 		}
 	}
@@ -180,6 +181,11 @@ abstract class BasePreferenceManager(
 	}
 
 	fun clear() = settings.clear()
+
+	companion object {
+		@PublishedApi
+		internal val sharedJson = Json { ignoreUnknownKeys = true }
+	}
 }
 
 @PublishedApi

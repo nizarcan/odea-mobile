@@ -19,7 +19,6 @@ val databaseModule = module {
 	scope<AccountSession> {
 		scoped<CacheDatabase> {
 			val context = androidApplication()
-			context.deleteDatabase("downloads.db")
 			val dbPath = context
 				.getDatabasePath(AccountFiles.databaseName(get<AccountSession>().accountId))
 				.absolutePath

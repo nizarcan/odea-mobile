@@ -15,6 +15,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import org.koin.compose.koinInject
@@ -39,7 +40,7 @@ public fun SkaldTheme(
 		}
 	}
 	val inDarkTheme = isSystemInDarkTheme() || !PlatformSupport.SUPPORTS_DARK_THEME
-	val isDark = remember(preferenceManager.themeMode) {
+	val isDark = remember(preferenceManager.themeMode, inDarkTheme) {
 		when (preferenceManager.themeMode) {
 			ThemeMode.System -> inDarkTheme
 			ThemeMode.Dark -> true
@@ -50,15 +51,17 @@ public fun SkaldTheme(
 
 	val edgeScrim = (colorScheme ?: chosenScheme).background.toArgb()
 
-	SystemBarStyle.auto(
-		darkScrim = edgeScrim,
-		lightScrim = edgeScrim,
-		detectDarkMode = { isDark }
-	).let {
-		activity?.enableEdgeToEdge(
-			statusBarStyle = it,
-			navigationBarStyle = it
-		)
+	LaunchedEffect(activity, isDark, edgeScrim) {
+		SystemBarStyle.auto(
+			darkScrim = edgeScrim,
+			lightScrim = edgeScrim,
+			detectDarkMode = { isDark }
+		).let {
+			activity?.enableEdgeToEdge(
+				statusBarStyle = it,
+				navigationBarStyle = it
+			)
+		}
 	}
 
 	MaterialExpressiveTheme(

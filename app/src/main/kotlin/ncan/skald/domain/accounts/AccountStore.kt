@@ -25,11 +25,24 @@ class AccountStore(
 		const val LEGACY_PLAYER_STATE_OWNER_KEY = "legacyPlayerStateAccountId"
 	}
 
+	@Volatile
+	private var cachedRawAccounts: String? = null
+	@Volatile
+	private var cachedAccounts: List<Account> = emptyList()
+
 	val accounts: List<Account>
 		get() {
 			val raw = store.string(ACCOUNTS_KEY)
-			if (raw.isBlank()) return emptyList()
-			return runCatching { json.decodeFromString<List<Account>>(raw) }.getOrDefault(emptyList())
+			if (raw.isBlank()) {
+				cachedRawAccounts = ""
+				cachedAccounts = emptyList()
+				return emptyList()
+			}
+			if (raw == cachedRawAccounts) return cachedAccounts
+			val decoded = runCatching { json.decodeFromString<List<Account>>(raw) }.getOrDefault(emptyList())
+			cachedAccounts = decoded
+			cachedRawAccounts = raw
+			return decoded
 		}
 
 	/** Stored active account, falling back to the first account if the stored id is stale. */
@@ -42,12 +55,22 @@ class AccountStore(
 		}
 
 	val activeAccount: Account?
-		get() = accounts.firstOrNull { it.id == activeAccountId }
+		get() {
+			val list = accounts
+			val stored = store.string(ACTIVE_ACCOUNT_KEY)
+			if (stored.isNotBlank()) {
+				list.firstOrNull { it.id == stored }?.let { return it }
+			}
+			return list.firstOrNull()
+		}
 
 	fun account(id: String): Account? = accounts.firstOrNull { it.id == id }
 
 	fun setAccounts(accounts: List<Account>) {
-		store.putString(ACCOUNTS_KEY, json.encodeToString(accounts))
+		val encoded = json.encodeToString(accounts)
+		cachedAccounts = accounts
+		cachedRawAccounts = encoded
+		store.putString(ACCOUNTS_KEY, encoded)
 	}
 
 	fun setActiveAccountId(accountId: String?) {
@@ -55,17 +78,14 @@ class AccountStore(
 	}
 
 	fun add(account: Account) {
-		val list = accounts
-		store.putString(ACCOUNTS_KEY, json.encodeToString(list.filterNot { it.id == account.id } + account))
+		val updated = accounts.filterNot { it.id == account.id } + account
+		setAccounts(updated)
 	}
 
 	fun update(account: Account) {
 		val list = accounts
 		if (list.none { it.id == account.id }) return
-		store.putString(
-			ACCOUNTS_KEY,
-			json.encodeToString(list.map { if (it.id == account.id) account else it })
-		)
+		setAccounts(list.map { if (it.id == account.id) account else it })
 	}
 
 	fun rename(accountId: String, label: String) {
@@ -75,13 +95,19 @@ class AccountStore(
 	/** Removes the account and returns the id of the account that should become active next. */
 	fun remove(accountId: String): String? {
 		val list = accounts
-		val wasActive = activeAccountId == accountId
+		val storedActive = store.string(ACTIVE_ACCOUNT_KEY)
+		val currentActive = if (storedActive.isNotBlank() && list.any { it.id == storedActive }) {
+			storedActive
+		} else {
+			list.firstOrNull()?.id
+		}
+		val wasActive = currentActive == accountId
 		val remaining = list.filterNot { it.id == accountId }
-		store.putString(ACCOUNTS_KEY, json.encodeToString(remaining))
+		setAccounts(remaining)
 
 		val next = nextActiveAccount(accountId, list)
 		if (wasActive) setActiveAccountId(next?.id)
-		return if (wasActive) next?.id else activeAccountId
+		return if (wasActive) next?.id else currentActive
 	}
 
 	fun nextActiveAccount(removingId: String, from: List<Account> = accounts): Account? =

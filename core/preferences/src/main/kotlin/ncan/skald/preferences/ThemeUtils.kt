@@ -26,47 +26,39 @@ fun Theme.colorScheme(): ColorScheme {
 	val context = LocalContext.current
 	val inDarkTheme = isSystemInDarkTheme()
 	val preferenceManager = koinInject<PreferenceManager>()
-	val isDark = remember(preferenceManager.themeMode) {
+	val isDark = remember(preferenceManager.themeMode, inDarkTheme) {
 		when (preferenceManager.themeMode) {
 			ThemeMode.System -> inDarkTheme
 			ThemeMode.Dark -> true
 			ThemeMode.Light -> false
 		}
 	}
-	val seededColorScheme = rememberDynamicColorScheme(
-		seedColor = Color.hsv(
-			hue = preferenceManager.paletteAccentH,
-			saturation = preferenceManager.paletteAccentS,
-			value = preferenceManager.paletteAccentV
-		),
-		isDark = isDark,
-		specVersion = ColorSpec.SpecVersion.SPEC_2025,
-		style = preferenceManager.paletteStyle,
-		isAmoled = preferenceManager.amoled
-	)
 
 	return when (this) {
 		Dynamic ->
-			when {
-				PlatformSupport.SUPPORTS_DYNAMIC_THEME -> if (isDark) {
-					if (preferenceManager.amoled)
-						dynamicDarkColorScheme(context).copy(
-							surface = Color.Black,
-							onSurface = Color.White,
-							background = Color.Black,
-							onBackground = Color.White
-						)
-					else {
-						dynamicDarkColorScheme(context)
+			if (PlatformSupport.SUPPORTS_DYNAMIC_THEME) {
+				val amoled = preferenceManager.amoled
+				remember(context, isDark, amoled) {
+					if (isDark) {
+						if (amoled) {
+							dynamicDarkColorScheme(context).copy(
+								surface = Color.Black,
+								onSurface = Color.White,
+								background = Color.Black,
+								onBackground = Color.White
+							)
+						} else {
+							dynamicDarkColorScheme(context)
+						}
+					} else {
+						dynamicLightColorScheme(context)
 					}
-				} else {
-					dynamicLightColorScheme(context)
 				}
-
-				else -> seededColorScheme
+			} else {
+				rememberSeededColorScheme(preferenceManager, isDark)
 			}
 
-		Seeded -> seededColorScheme
+		Seeded -> rememberSeededColorScheme(preferenceManager, isDark)
 
 		iOS -> if (isDark)
 			darkIosColorScheme(Color(0, 145, 255))
@@ -81,6 +73,22 @@ fun Theme.colorScheme(): ColorScheme {
 		else lightIosColorScheme(Color(30, 215, 96))
 	}
 }
+
+@Composable
+private fun rememberSeededColorScheme(
+	preferenceManager: PreferenceManager,
+	isDark: Boolean
+): ColorScheme = rememberDynamicColorScheme(
+	seedColor = Color.hsv(
+		hue = preferenceManager.paletteAccentH,
+		saturation = preferenceManager.paletteAccentS,
+		value = preferenceManager.paletteAccentV
+	),
+	isDark = isDark,
+	specVersion = ColorSpec.SpecVersion.SPEC_2025,
+	style = preferenceManager.paletteStyle,
+	isAmoled = preferenceManager.amoled
+)
 
 private val IosRed = Color(255, 66, 69)
 

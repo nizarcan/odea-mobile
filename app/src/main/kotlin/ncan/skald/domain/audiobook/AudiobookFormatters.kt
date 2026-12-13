@@ -30,10 +30,16 @@ fun formatElapsed(duration: Duration): String {
 	val minutes = (totalSeconds % 3600) / 60
 	val seconds = totalSeconds % 60
 
-	return if (hours > 0) {
-		"%d:%02d:%02d".format(hours, minutes, seconds)
-	} else {
-		"%d:%02d".format(minutes, seconds)
+	return buildString(8) {
+		if (hours > 0) {
+			append(hours)
+			append(':')
+			if (minutes < 10) append('0')
+		}
+		append(minutes)
+		append(':')
+		if (seconds < 10) append('0')
+		append(seconds)
 	}
 }
 

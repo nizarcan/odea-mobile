@@ -44,15 +44,18 @@ fun googleSans(
 	width: Float = 100f,
 	round: Float = 0f
 ): FontFamily {
-	val font = Font(
-		R.font.google_sans,
-		variationSettings = FontVariation.Settings(
-			FontVariation.grade(grade),
-			FontVariation.width(width),
-			FontVariation.Setting("ROND", round)
+	return remember(grade, width, round) {
+		FontFamily(
+			Font(
+				R.font.google_sans,
+				variationSettings = FontVariation.Settings(
+					FontVariation.grade(grade),
+					FontVariation.width(width),
+					FontVariation.Setting("ROND", round)
+				)
+			)
 		)
-	)
-	return remember { FontFamily(font) }
+	}
 }
 
 @Composable
@@ -62,15 +65,11 @@ fun defaultFont(
 	round: Float = 0f
 ): FontFamily {
 	val preferenceManager = koinInject<PreferenceManager>()
-	val googleSans = googleSans(grade, width, round)
-	val oneUiSans = oneUiSans()
-	return remember(preferenceManager.font, preferenceManager.fontPath) {
-		when (preferenceManager.font) {
-			FontOption.System -> FontFamily.Default
-			FontOption.GoogleSans -> googleSans
-			FontOption.OneUISans -> if (PlatformSupport.SUPPORTS_ONE_UI_SANS) oneUiSans else FontFamily.Default
-			FontOption.Custom -> FontFamily.Default
-		}
+	return when (preferenceManager.font) {
+		FontOption.System -> FontFamily.Default
+		FontOption.GoogleSans -> googleSans(grade, width, round)
+		FontOption.OneUISans -> if (PlatformSupport.SUPPORTS_ONE_UI_SANS) oneUiSans() else FontFamily.Default
+		FontOption.Custom -> FontFamily.Default
 	}
 }
 
@@ -85,40 +84,42 @@ fun typography(): Typography {
 	val fontFamily = defaultFont()
 
 	val useOneUiSans = preferenceManager.font == FontOption.OneUISans && PlatformSupport.SUPPORTS_ONE_UI_SANS
-	return Typography(
-		displayLarge = defaultTypography.displayLarge.withFontFamily(fontFamily, useOneUiSans),
-		displayLargeEmphasized = defaultTypography.displayLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		displayMedium = defaultTypography.displayMedium.withFontFamily(fontFamily, useOneUiSans),
-		displayMediumEmphasized = defaultTypography.displayMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		displaySmall = defaultTypography.displaySmall.withFontFamily(fontFamily, useOneUiSans),
-		displaySmallEmphasized = defaultTypography.displaySmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
+	return remember(fontFamily, useOneUiSans) {
+		Typography(
+			displayLarge = defaultTypography.displayLarge.withFontFamily(fontFamily, useOneUiSans),
+			displayLargeEmphasized = defaultTypography.displayLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			displayMedium = defaultTypography.displayMedium.withFontFamily(fontFamily, useOneUiSans),
+			displayMediumEmphasized = defaultTypography.displayMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			displaySmall = defaultTypography.displaySmall.withFontFamily(fontFamily, useOneUiSans),
+			displaySmallEmphasized = defaultTypography.displaySmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
 
-		headlineLarge = defaultTypography.headlineLarge.withFontFamily(fontFamily, useOneUiSans),
-		headlineLargeEmphasized = defaultTypography.headlineLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		headlineMedium = defaultTypography.headlineMedium.withFontFamily(fontFamily, useOneUiSans),
-		headlineMediumEmphasized = defaultTypography.headlineMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		headlineSmall = defaultTypography.headlineSmall.withFontFamily(fontFamily, useOneUiSans),
-		headlineSmallEmphasized = defaultTypography.headlineSmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			headlineLarge = defaultTypography.headlineLarge.withFontFamily(fontFamily, useOneUiSans),
+			headlineLargeEmphasized = defaultTypography.headlineLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			headlineMedium = defaultTypography.headlineMedium.withFontFamily(fontFamily, useOneUiSans),
+			headlineMediumEmphasized = defaultTypography.headlineMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			headlineSmall = defaultTypography.headlineSmall.withFontFamily(fontFamily, useOneUiSans),
+			headlineSmallEmphasized = defaultTypography.headlineSmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
 
-		titleLarge = defaultTypography.titleLarge.withFontFamily(fontFamily, useOneUiSans),
-		titleLargeEmphasized = defaultTypography.titleLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		titleMedium = defaultTypography.titleMedium.withFontFamily(fontFamily, useOneUiSans),
-		titleMediumEmphasized = defaultTypography.titleMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		titleSmall = defaultTypography.titleSmall.withFontFamily(fontFamily, useOneUiSans),
-		titleSmallEmphasized = defaultTypography.titleSmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			titleLarge = defaultTypography.titleLarge.withFontFamily(fontFamily, useOneUiSans),
+			titleLargeEmphasized = defaultTypography.titleLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			titleMedium = defaultTypography.titleMedium.withFontFamily(fontFamily, useOneUiSans),
+			titleMediumEmphasized = defaultTypography.titleMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			titleSmall = defaultTypography.titleSmall.withFontFamily(fontFamily, useOneUiSans),
+			titleSmallEmphasized = defaultTypography.titleSmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
 
-		bodyLarge = defaultTypography.bodyLarge.withFontFamily(fontFamily, useOneUiSans),
-		bodyLargeEmphasized = defaultTypography.bodyLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		bodyMedium = defaultTypography.bodyMedium.withFontFamily(fontFamily, useOneUiSans),
-		bodyMediumEmphasized = defaultTypography.bodyMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		bodySmall = defaultTypography.bodySmall.withFontFamily(fontFamily, useOneUiSans),
-		bodySmallEmphasized = defaultTypography.bodySmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			bodyLarge = defaultTypography.bodyLarge.withFontFamily(fontFamily, useOneUiSans),
+			bodyLargeEmphasized = defaultTypography.bodyLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			bodyMedium = defaultTypography.bodyMedium.withFontFamily(fontFamily, useOneUiSans),
+			bodyMediumEmphasized = defaultTypography.bodyMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			bodySmall = defaultTypography.bodySmall.withFontFamily(fontFamily, useOneUiSans),
+			bodySmallEmphasized = defaultTypography.bodySmallEmphasized.withFontFamily(fontFamily, useOneUiSans),
 
-		labelLarge = defaultTypography.labelLarge.withFontFamily(fontFamily, useOneUiSans),
-		labelLargeEmphasized = defaultTypography.labelLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		labelMedium = defaultTypography.labelMedium.withFontFamily(fontFamily, useOneUiSans),
-		labelMediumEmphasized = defaultTypography.labelMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
-		labelSmall = defaultTypography.labelSmall.withFontFamily(fontFamily, useOneUiSans),
-		labelSmallEmphasized = defaultTypography.labelSmallEmphasized.withFontFamily(fontFamily, useOneUiSans)
-	)
+			labelLarge = defaultTypography.labelLarge.withFontFamily(fontFamily, useOneUiSans),
+			labelLargeEmphasized = defaultTypography.labelLargeEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			labelMedium = defaultTypography.labelMedium.withFontFamily(fontFamily, useOneUiSans),
+			labelMediumEmphasized = defaultTypography.labelMediumEmphasized.withFontFamily(fontFamily, useOneUiSans),
+			labelSmall = defaultTypography.labelSmall.withFontFamily(fontFamily, useOneUiSans),
+			labelSmallEmphasized = defaultTypography.labelSmallEmphasized.withFontFamily(fontFamily, useOneUiSans)
+		)
+	}
 }

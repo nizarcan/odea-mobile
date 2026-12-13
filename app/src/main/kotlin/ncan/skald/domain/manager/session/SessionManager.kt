@@ -112,14 +112,14 @@ class SessionManager(
 		val instanceUrl = readString("instanceUrl", accountId)
 		return instanceUrl.isNotBlank() && when (authMethodFor(accountId)) {
 			AuthMethod.Token -> readString("username", accountId).isNotBlank() &&
-				readSecret("password", accountId).isNotBlank()
+				readString("password", accountId).isNotBlank()
 
-			AuthMethod.ApiKey -> readSecret("apiKey", accountId).isNotBlank()
-			AuthMethod.Jellyfin -> readSecret("jellyfinToken", accountId).isNotBlank() &&
+			AuthMethod.ApiKey -> readString("apiKey", accountId).isNotBlank()
+			AuthMethod.Jellyfin -> readString("jellyfinToken", accountId).isNotBlank() &&
 				readString("jellyfinUserId", accountId).isNotBlank()
 
-			AuthMethod.Audiobookshelf -> readSecret("absAccessToken", accountId).isNotBlank() &&
-				readSecret("absRefreshToken", accountId).isNotBlank()
+			AuthMethod.Audiobookshelf -> readString("absAccessToken", accountId).isNotBlank() &&
+				readString("absRefreshToken", accountId).isNotBlank()
 		}
 	}
 
@@ -131,10 +131,11 @@ class SessionManager(
 
 	private val cachedUser: DomainUser? = cache.readUser()
 	private val cachedServerInfo: ServerInfo? = cache.readServerInfo()
+	private val hasInitialCredentials: Boolean = hasStoredCredentials(accountId)
 
 	private val _state = MutableStateFlow(
 		initialSessionState(
-			hasStoredCredentials = hasStoredCredentials(accountId),
+			hasStoredCredentials = hasInitialCredentials,
 			cachedUser = cachedUser,
 			cachedServerInfo = cachedServerInfo
 		)
@@ -188,9 +189,11 @@ class SessionManager(
 		)
 	}
 
+	private val initialCredentials: ServerCredentials = storedCredentials(accountId)
+
 	var api: MusicServer = serverFactory.create(
 		baseUrl = instanceUrl,
-		credentials = storedCredentials(accountId)
+		credentials = initialCredentials
 	).bindTokenRefreshPersistence(accountId)
 		private set
 
@@ -213,11 +216,11 @@ class SessionManager(
 		get() = api as? AudiobookServer
 
 	init {
-		if (hasStoredCredentials(accountId)) {
+		if (hasInitialCredentials) {
 			scope.launch {
 				try {
 					// reuse the already constructed server so a single ABS client owns the token pair
-					login(instanceUrl, storedCredentials(accountId), existingServer = api)
+					login(instanceUrl, initialCredentials, existingServer = api)
 				} catch (e: InvalidCredentialsException) {
 					Logger.e(TAG, "Credentials invalid, logging out", e)
 					logout()

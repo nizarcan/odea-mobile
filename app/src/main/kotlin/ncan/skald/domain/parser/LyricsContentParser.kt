@@ -9,6 +9,7 @@ package ncan.skald.domain.parser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import ncan.skald.domain.model.lyrics.LyricsLine
@@ -76,7 +77,7 @@ object LyricsContentParser {
 		}
 
 		if (jsonObject.containsKey("lyrics")) {
-			val youlyResponse = jsonParser.decodeFromString<YoulyResponse>(jsonString)
+			val youlyResponse = jsonParser.decodeFromJsonElement<YoulyResponse>(jsonObject)
 			return parseYoulyResponse(youlyResponse)
 		}
 
@@ -97,41 +98,49 @@ object LyricsContentParser {
 	}
 
 	private fun parseLrc(input: String): List<LyricsLine> {
-		val lines = input.lineSequence().toList()
-
-		if (!input.contains("[")) {
-			return lines.map { LyricsLine(text = it.trim()) }
+		if (!input.contains('[')) {
+			return input.lineSequence().map { LyricsLine(text = it.trim()) }.toList()
 		}
 
-		return lines
-			.filter { it.isNotBlank() }
-			.mapNotNull { line ->
-				try {
-					if (line.startsWith("[") && line.contains("]")) {
-						val close = line.indexOf(']')
+		val result = mutableListOf<LyricsLine>()
+		for (line in input.lineSequence()) {
+			if (line.isBlank()) continue
+			val parsed = try {
+				if (line.startsWith('[')) {
+					val close = line.indexOf(']')
+					if (close > 0) {
 						val timestamp = line.substring(1, close)
 						val text = line.substring(close + 1).trim()
-
-						if (!timestamp.contains(':') || timestamp.any { it.isLetter() }) {
-							return@mapNotNull if (text.isNotEmpty()) LyricsLine(text = text) else null
+						val colon = timestamp.indexOf(':')
+						if (colon <= 0 || timestamp.any { it.isLetter() }) {
+							if (text.isNotEmpty()) LyricsLine(text = text) else null
+						} else {
+							val dot = timestamp.indexOf('.', startIndex = colon + 1)
+							val minutes = timestamp.substring(0, colon).toLong()
+							val seconds = if (dot > 0) {
+								timestamp.substring(colon + 1, dot).toLong()
+							} else {
+								timestamp.substring(colon + 1).toLong()
+							}
+							val hundredths = if (dot > 0) {
+								timestamp.substring(dot + 1).toLong()
+							} else 0L
+							val duration =
+								minutes.minutes + seconds.seconds + (hundredths * 10).milliseconds
+							LyricsLine(time = duration, text = text)
 						}
-
-						val parts = timestamp.split(':', '.')
-						val minutes = parts[0].toLong()
-						val seconds = parts[1].toLong()
-						val hundredths = parts.getOrNull(2)?.toLong() ?: 0L
-						val duration =
-							minutes.minutes + seconds.seconds + (hundredths * 10).milliseconds
-
-						LyricsLine(time = duration, text = text)
 					} else {
 						LyricsLine(text = line.trim())
 					}
-				} catch (_: Exception) {
-					null
+				} else {
+					LyricsLine(text = line.trim())
 				}
+			} catch (_: Exception) {
+				null
 			}
-			.toList()
-			.sortedBy { it.time }
+			if (parsed != null) result.add(parsed)
+		}
+		result.sortBy { it.time }
+		return result
 	}
 }

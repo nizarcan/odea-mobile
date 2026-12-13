@@ -11,6 +11,10 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
@@ -56,19 +60,32 @@ class Application : android.app.Application() {
 			})
 			androidContext(this@Application)
 			workManagerFactory()
-			androidLogger()
+			if (BuildConfig.DEBUG) {
+				androidLogger()
+			}
 		}
 
-		// keeps the periodic job in line with the setting, e.g. after a restore or an update
-		runCatching { GlobalContext.get().get<AppUpdater>().scheduleBackgroundUpdates() }
-			.onFailure { Log.e("Application", "couldn't schedule app updates", it) }
+		// Defer background update scheduling off the main thread during cold start
+		CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+			runCatching { GlobalContext.get().get<AppUpdater>().scheduleBackgroundUpdates() }
+				.onFailure { Log.e("Application", "couldn't schedule app updates", it) }
+		}
 	}
 
 	private fun runAccountMigration() {
 		try {
-			val store = SettingsAccountKeyValueStore(Settings())
+			val settings = Settings()
+			if (settings.getBoolean(KEY_ACCOUNT_MIGRATION_DONE, false)) {
+				return
+			}
+
+			val store = SettingsAccountKeyValueStore(settings)
 			val outcome = LegacyAccountMigration(store).run()
-			val firstAccount = outcome?.account ?: AccountStore(store).accounts.firstOrNull()
+			val accountStore = AccountStore(store)
+			val accounts = accountStore.accounts
+			val firstAccount = outcome?.account ?: accounts.firstOrNull()
+
+			deleteDatabase("downloads.db")
 
 			// the file moves are idempotent, so a previous run that stopped after rewriting the
 			// settings still finishes here instead of losing the database or the downloads
@@ -76,9 +93,11 @@ class Application : android.app.Application() {
 				AndroidAccountMigration.migrate(
 					context = this,
 					accountId = firstAccount.id,
-					accountIds = AccountStore(store).accounts.map { it.id }.toSet()
+					accountIds = accounts.map { it.id }.toSet()
 				)
 			}
+
+			settings.putBoolean(KEY_ACCOUNT_MIGRATION_DONE, true)
 
 			if (outcome != null) {
 				Log.i("Application", "Migrated the single account to account ${outcome.account.id}")
@@ -86,6 +105,10 @@ class Application : android.app.Application() {
 		} catch (e: Exception) {
 			Log.e("Application", "Account migration failed", e)
 		}
+	}
+
+	private companion object {
+		const val KEY_ACCOUNT_MIGRATION_DONE = "skald_account_migration_v1_done"
 	}
 
 	private fun isAuxiliaryProcess(): Boolean {

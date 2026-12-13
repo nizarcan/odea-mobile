@@ -11,6 +11,17 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.time.Duration
 
+private val FILE_SIZE_UNITS = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
+private val HEX_CHARS = charArrayOf(
+	'0', '1', '2', '3', '4', '5', '6', '7',
+	'8', '9', 'a', 'b', 'c', 'd', 'e', 'f'
+)
+
+private fun StringBuilder.appendTwoDigits(value: Long) {
+	if (value in 0..9) append('0')
+	append(value)
+}
+
 /**
  * Formats a `Duration` as a `String` in HH:MM:SS
  * format. If there is no hours, the 00: at the
@@ -18,17 +29,18 @@ import kotlin.time.Duration
  */
 fun Duration.toHoursMinutesSeconds(): String {
 	val totalSeconds = inWholeSeconds
-
 	val hours = totalSeconds / 3600
 	val minutes = (totalSeconds % 3600) / 60
 	val seconds = totalSeconds % 60
 
-	fun Long.twoDigits() = toString().padStart(2, '0')
-
-	return if (hours > 0) {
-		"${hours.twoDigits()}:${minutes.twoDigits()}:${seconds.twoDigits()}"
-	} else {
-		"${minutes.twoDigits()}:${seconds.twoDigits()}"
+	return buildString(8) {
+		if (hours > 0) {
+			appendTwoDigits(hours)
+			append(':')
+		}
+		appendTwoDigits(minutes)
+		append(':')
+		appendTwoDigits(seconds)
 	}
 }
 
@@ -51,20 +63,25 @@ fun Duration.toSummaryString(): String {
  */
 fun Long.toFileSize(): String {
 	if (this <= 0) return "0 B"
-	val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
 	val digitGroups = (log10(this.toDouble()) / log10(1000.0)).toInt()
+		.coerceIn(0, FILE_SIZE_UNITS.lastIndex)
 
 	val size = this / 1000.0.pow(digitGroups.toDouble())
 	val roundedSize = (size * 100).toInt() / 100.0
 
-	return "$roundedSize ${units[digitGroups]}"
+	return "$roundedSize ${FILE_SIZE_UNITS[digitGroups]}"
 }
 
 /**
  * Hash `String` using a non-cryptographic and non-expensive algorithm (xxHash), returns a formatted hex string.
  */
 fun String.xxHash32(): String {
-	val digest = Algorithm.XXHash32().createDigest()
-	return digest.digest(this.toByteArray(Charsets.UTF_8))
-		.joinToString("") { byte -> "%02x".format(byte) }
+	val bytes = Algorithm.XXHash32().createDigest().digest(this.toByteArray(Charsets.UTF_8))
+	val chars = CharArray(bytes.size * 2)
+	for (i in bytes.indices) {
+		val v = bytes[i].toInt() and 0xFF
+		chars[i * 2] = HEX_CHARS[v ushr 4]
+		chars[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+	}
+	return String(chars)
 }

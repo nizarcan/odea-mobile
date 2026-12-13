@@ -67,15 +67,6 @@ val viewModelModule = module {
 			accountSession = get()
 		)
 	}.onClose { it?.close() }
-	scoped<SkaldDnsResolver> {
-		SkaldDnsResolver(
-			accountPreferences = get(),
-			settings = get(),
-			connectivityManager = get(),
-			accountStore = get(),
-			accountSession = get()
-		)
-	}.onClose { it?.close() }
 
 	viewModel { (artistId: String) ->
 		ArtistDetailViewModel(

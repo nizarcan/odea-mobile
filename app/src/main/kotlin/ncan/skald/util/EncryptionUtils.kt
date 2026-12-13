@@ -22,24 +22,33 @@ object CredentialEncryptor {
 	private const val TRANSFORMATION = "AES/GCM/NoPadding"
 	private const val PREFIX = "enc:v1:"
 
-	@Synchronized
-	private fun getOrCreateSecretKey(): SecretKey {
-		val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-		(keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+	@Volatile
+	private var cachedSecretKey: SecretKey? = null
 
-		val keyGenerator =
-			KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
-		keyGenerator.init(
-			KeyGenParameterSpec.Builder(
-				KEY_ALIAS,
-				KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-			)
-				.setKeySize(256)
-				.setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-				.setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-				.build()
-		)
-		return keyGenerator.generateKey()
+	private fun getOrCreateSecretKey(): SecretKey {
+		cachedSecretKey?.let { return it }
+		return synchronized(this) {
+			cachedSecretKey?.let { return@synchronized it }
+			val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+			val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+			val key = existing ?: run {
+				val keyGenerator =
+					KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
+				keyGenerator.init(
+					KeyGenParameterSpec.Builder(
+						KEY_ALIAS,
+						KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+					)
+						.setKeySize(256)
+						.setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+						.setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+						.build()
+				)
+				keyGenerator.generateKey()
+			}
+			cachedSecretKey = key
+			key
+		}
 	}
 
 	fun encrypt(plainText: String): String {
