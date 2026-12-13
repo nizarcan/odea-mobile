@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import android.net.ConnectivityManager as AndroidConnectivityManager
 
@@ -80,14 +82,19 @@ class ConnectivityManager(
 
 		connectivityManager.registerDefaultNetworkCallback(callback)
 		awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
-	}.conflate()
+	}
+		.conflate()
+		.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
 	val isMetered = status
-		.map { (it as? NetworkStatus.NetworkCapsChanged)?.caps?.isMetered() ?: false }
+		.filterIsInstance<NetworkStatus.NetworkCapsChanged>()
+		.map { it.caps.isMetered() }
 		.distinctUntilChanged()
 		.stateIn(
 			scope,
 			started = SharingStarted.Eagerly,
-			initialValue = connectivityManager.getNetworkCapabilities(null)?.isMetered() == true
+			initialValue = connectivityManager
+				.getNetworkCapabilities(connectivityManager.activeNetwork)
+				?.isMetered() == true
 		)
 }

@@ -13,6 +13,8 @@ import dev.zt64.subsonic.api.model.SubsonicException
 import dev.zt64.subsonic.api.model.SubsonicResponse
 import dev.zt64.subsonic.client.SubsonicClient
 import io.ktor.http.ContentType
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import ncan.skald.domain.model.DomainAlbum
 import ncan.skald.domain.model.DomainAlbumInfo
@@ -52,7 +54,16 @@ class SubsonicMusicServer(
 		const val ID3_SUPPORT = "v1.8.0"
 	}
 
-	private var extensions: Set<ServerExtension>? = null
+	private val serverInfoMutex = Mutex()
+	@Volatile
+	private var cachedServerInfo: ServerInfo? = null
+
+	private suspend fun getCachedServerInfo(): ServerInfo {
+		cachedServerInfo?.let { return it }
+		return serverInfoMutex.withLock {
+			cachedServerInfo ?: fetchServerInfo().also { cachedServerInfo = it }
+		}
+	}
 
 	private data class SemanticVersioning(
 		val major: Int = 0,
@@ -78,7 +89,7 @@ class SubsonicMusicServer(
 	}
 
 	private suspend fun isEqualOrAboveSubsonicVersion(target: String): Boolean {
-		val currentVersion = serverInfo().version?.let {
+		val currentVersion = getCachedServerInfo().version?.let {
 			parseSubsonicVersion(it)
 		} ?: return false
 
@@ -99,7 +110,9 @@ class SubsonicMusicServer(
 		)
 	}
 
-	override suspend fun serverInfo(): ServerInfo {
+	override suspend fun serverInfo(): ServerInfo = getCachedServerInfo()
+
+	private suspend fun fetchServerInfo(): ServerInfo {
 		val response = call { client.ping() }
 		val subsonicExtensions = if (response.openSubsonic) {
 			runCatching {
@@ -291,10 +304,12 @@ class SubsonicMusicServer(
 			maxBitRate = bitrateKbps,
 			format
 		)
-		val supportedExtensions = extensions ?: serverInfo().extensions
-		if (ServerExtension.OPENSUBSONIC_TRANSCODE_DECISION !in supportedExtensions
-			|| skipTranscodeDecisions
-		) return directUrl
+		if (skipTranscodeDecisions) return directUrl
+
+		val supportedExtensions = getCachedServerInfo().extensions
+		if (ServerExtension.OPENSUBSONIC_TRANSCODE_DECISION !in supportedExtensions) {
+			return directUrl
+		}
 
 		val decision = call {
 			client.getTranscodeDecision(
@@ -307,7 +322,7 @@ class SubsonicMusicServer(
 			decision.canTranscode &&
 			decision.transcodeParams != null
 		if (shouldTranscode) {
-			call {
+			return call {
 				client.getTranscodeStreamUrl(
 					id,
 					MediaType.SONG,

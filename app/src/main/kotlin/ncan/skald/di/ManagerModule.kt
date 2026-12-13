@@ -156,9 +156,6 @@ val managerModule = module {
 				dnsResolver = get<SkaldDnsResolver>(),
 				customHeaders = accountPreferences.customHeadersMap()
 			)
-		}.onClose { client ->
-			runCatching { client?.dispatcher?.executorService?.shutdown() }
-			runCatching { client?.connectionPool?.evictAll() }
 		}
 		scoped<() -> DataSource.Factory> {
 			@OptIn(UnstableApi::class)

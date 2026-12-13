@@ -20,6 +20,7 @@ class TTLLruCache<K, V>(
 
 	private val lruCache = LruCache<K, CacheEntry<V>>(maxSize)
 
+	@Synchronized
     fun get(key: K): V? {
         val entry = lruCache.get(key) ?: return null
 
@@ -31,15 +32,18 @@ class TTLLruCache<K, V>(
         return entry.value
     }
 
+    @Synchronized
     fun put(key: K, value: V, ttlMillis: Long = defaultTtlMillis) {
         val expiryTime = SystemClock.elapsedRealtime() + ttlMillis
         lruCache.put(key, CacheEntry(value, expiryTime))
     }
 
+    @Synchronized
     fun remove(key: K): V? {
         return lruCache.remove(key)?.value
     }
 
+    @Synchronized
     fun clear() {
         lruCache.evictAll()
     }

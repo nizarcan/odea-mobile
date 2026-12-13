@@ -24,8 +24,6 @@ class NavidromeMusicServerFactory(
 ) : SubsonicMusicServerFactory(
 	accountPreferences, dnsResolver
 ), AutoCloseable {
-	private val clients = mutableListOf<OkHttpClient>()
-
 	override fun create(baseUrl: String, credentials: ServerCredentials): MusicServer {
 		val server = super.create(baseUrl, credentials)
 		val token = credentials as? ServerCredentials.Token ?: return server
@@ -35,7 +33,7 @@ class NavidromeMusicServerFactory(
 			proxyUrl = accountPreferences.proxyUrl.getProxyUrlOrNull(),
 			trustAllCerts = accountPreferences.dangerousSslNoopEnabled,
 			dnsResolver
-		).also { clients += it }
+		)
 		val engine = buildKtorEngine(client)
 
 		return NavidromeMusicServer(
@@ -54,10 +52,5 @@ class NavidromeMusicServerFactory(
 
 	override fun close() {
 		super.close()
-		clients.forEach { client ->
-			runCatching { client.dispatcher.executorService.shutdown() }
-			runCatching { client.connectionPool.evictAll() }
-		}
-		clients.clear()
 	}
 }

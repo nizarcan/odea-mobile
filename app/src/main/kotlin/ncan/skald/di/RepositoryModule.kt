@@ -41,7 +41,7 @@ val repositoryModule = module {
 		scopedOf(::CollectionRepository)
 		scopedOf(::DbRepository)
 		scopedOf(::GenreRepository)
-		scopedOf(::LyricsRepository)
+		scopedOf(::LyricsRepository).onClose { it?.close() }
 		scopedOf(::PlayerStateRepository)
 		scopedOf(::PlaylistRepository)
 		scopedOf(::ProgressRepository)

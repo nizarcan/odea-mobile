@@ -89,6 +89,9 @@ internal class AudiobookshelfClient(
 	private var accessToken: String = accessToken
 
 	@Volatile
+	private var accessTokenExpiresAtMs: Long? = tokenExpiryMillis(accessToken)
+
+	@Volatile
 	private var refreshToken: String = refreshToken
 
 	/**
@@ -133,6 +136,7 @@ internal class AudiobookshelfClient(
 			?: throw InvalidCredentialsException("No refresh token returned by Audiobookshelf")
 
 		accessToken = newAccessToken
+		accessTokenExpiresAtMs = tokenExpiryMillis(newAccessToken)
 		refreshToken = newRefreshToken
 
 		return ServerCredentials.Audiobookshelf(
@@ -292,11 +296,11 @@ internal class AudiobookshelfClient(
 	 */
 	suspend fun freshAccessToken(): String {
 		val token = accessToken
-		if (token.isNotBlank() && !isExpiringSoon(token)) return token
+		if (token.isNotBlank() && !isExpiringSoon()) return token
 
 		return refreshMutex.withLock {
 			val current = accessToken
-			if (current.isNotBlank() && !isExpiringSoon(current)) current else refreshLocked()
+			if (current.isNotBlank() && !isExpiringSoon()) current else refreshLocked()
 		}
 	}
 
@@ -376,6 +380,7 @@ internal class AudiobookshelfClient(
 		val newRefreshToken = user.refreshToken?.takeIf { it.isNotBlank() } ?: currentRefreshToken
 
 		accessToken = newAccessToken
+		accessTokenExpiresAtMs = tokenExpiryMillis(newAccessToken)
 		refreshToken = newRefreshToken
 		onTokensRefreshed?.invoke(newAccessToken, newRefreshToken)
 
@@ -409,8 +414,8 @@ internal class AudiobookshelfClient(
 		return decode(response.bodyAsText())
 	}
 
-	private fun isExpiringSoon(token: String): Boolean {
-		val expiresAt = tokenExpiryMillis(token) ?: return false
+	private fun isExpiringSoon(): Boolean {
+		val expiresAt = accessTokenExpiresAtMs ?: return false
 		return expiresAt - Clock.System.now().toEpochMilliseconds() < TOKEN_REFRESH_THRESHOLD_MS
 	}
 

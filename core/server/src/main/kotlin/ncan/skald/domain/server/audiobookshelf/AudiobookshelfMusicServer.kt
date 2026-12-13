@@ -48,6 +48,7 @@ import ncan.skald.domain.server.ServerStatus
 import ncan.skald.domain.server.audiobookshelf.api.AbsBase64
 import ncan.skald.domain.server.audiobookshelf.api.AudiobookshelfClient
 import ncan.skald.domain.server.audiobookshelf.api.dto.AbsDeviceInfo
+import ncan.skald.domain.server.audiobookshelf.api.dto.AbsItemsPage
 import ncan.skald.domain.server.audiobookshelf.api.dto.AbsLibrary
 import ncan.skald.domain.server.audiobookshelf.api.dto.AbsPlaySessionRequest
 import ncan.skald.domain.server.audiobookshelf.api.dto.AbsProgressUpdateRequest
@@ -476,7 +477,7 @@ class AudiobookshelfMusicServer(
 					id = seriesId,
 					name = series.name.orEmpty(),
 					description = series.description,
-					books = series.books.mapNotNull { it.toDomainAlbum().toDomainBook() }
+					books = emptyList()
 				)
 			}
 
@@ -641,10 +642,26 @@ class AudiobookshelfMusicServer(
 			if (remaining <= 0) break
 			val libraryId = library.id ?: continue
 
-			// ABS has no cross-library offset, so totals are needed to know where the window starts
-			val total = client
-				.items(libraryId, query.sort, query.descending, page = 0, limit = 1, filter = query.filter)
-				.total
+			// When starting from the beginning of a library (or the only library), read `total`
+			// from the first real page instead of issuing a separate `limit = 1` probe request.
+			var cachedFirstPage: AbsItemsPage? = null
+			val total = if (skip == 0 || libraries.size == 1) {
+				val firstPageIndex = skip / PAGE_SIZE
+				val pageResponse = client.items(
+					libraryId,
+					query.sort,
+					query.descending,
+					page = firstPageIndex,
+					limit = PAGE_SIZE,
+					filter = query.filter
+				)
+				cachedFirstPage = pageResponse
+				pageResponse.total
+			} else {
+				client
+					.items(libraryId, query.sort, query.descending, page = 0, limit = 1, filter = query.filter)
+					.total
+			}
 
 			if (skip >= total) {
 				skip -= total
@@ -658,9 +675,13 @@ class AudiobookshelfMusicServer(
 			var page = start / PAGE_SIZE
 
 			while (cursor < end) {
-				val results = client
-					.items(libraryId, query.sort, query.descending, page, PAGE_SIZE, query.filter)
-					.results
+				val results = if (cachedFirstPage != null) {
+					cachedFirstPage.results.also { cachedFirstPage = null }
+				} else {
+					client
+						.items(libraryId, query.sort, query.descending, page, PAGE_SIZE, query.filter)
+						.results
+				}
 				if (results.isEmpty()) break
 
 				val pageStart = page * PAGE_SIZE

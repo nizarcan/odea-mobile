@@ -25,7 +25,6 @@ open class SubsonicMusicServerFactory(
 	private val accountPreferences: AccountPreferences,
 	private val dnsResolver: SkaldDnsResolver
 ) : MusicServerFactory, AutoCloseable {
-	private val clients = mutableListOf<OkHttpClient>()
 	override fun create(baseUrl: String, credentials: ServerCredentials): MusicServer {
 		val auth = when (credentials) {
 			is ServerCredentials.Token -> SubsonicAuth.Token(
@@ -75,17 +74,13 @@ open class SubsonicMusicServerFactory(
 		proxyUrl = accountPreferences.proxyUrl.getProxyUrlOrNull(),
 		trustAllCerts = accountPreferences.dangerousSslNoopEnabled,
 		dnsResolver
-	).also { clients += it }
+	)
 
 	private companion object {
 		const val USER_AGENT = "Skald"
 	}
 
 	override fun close() {
-		clients.forEach { client ->
-			runCatching { client.dispatcher.executorService.shutdown() }
-			runCatching { client.connectionPool.evictAll() }
-		}
-		clients.clear()
+		// Clients share the application-wide OkHttp ConnectionPool & Dispatcher via newBuilder().
 	}
 }

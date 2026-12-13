@@ -53,6 +53,14 @@ internal object AbsBase64 {
 		return builder.toString()
 	}
 
+	private val DECODE_TABLE = IntArray(128) { -1 }.apply {
+		for (i in URL_SAFE.indices) {
+			this[URL_SAFE[i].code] = i
+		}
+		this['+'.code] = 62
+		this['/'.code] = 63
+	}
+
 	fun decodeUrl(value: String): ByteArray {
 		val output = ByteArrayOutputStream(value.length * 3 / 4 + 3)
 		var buffer = 0
@@ -61,13 +69,8 @@ internal object AbsBase64 {
 		for (char in value) {
 			if (char == '=') break
 
-			val digit = when (char) {
-				'-' -> 62
-				'_' -> 63
-				'+' -> 62
-				'/' -> 63
-				else -> URL_SAFE.indexOf(char)
-			}
+			val code = char.code
+			val digit = if (code < 128) DECODE_TABLE[code] else -1
 			if (digit < 0) continue
 
 			buffer = (buffer shl 6) or digit

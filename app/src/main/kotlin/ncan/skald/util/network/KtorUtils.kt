@@ -37,6 +37,12 @@ fun createSSLSocketFactory(trustManagers: Array<TrustManager>): SSLSocketFactory
 	}.socketFactory
 }
 
+private val sharedOkHttpClient: OkHttpClient by lazy {
+	OkHttpClient.Builder()
+		.connectTimeout(10, TimeUnit.SECONDS)
+		.build()
+}
+
 fun buildKtorEngine(
 	okHttpClient: OkHttpClient
 ): HttpClientEngine {
@@ -51,12 +57,12 @@ fun buildOkHttpConfig(
 	dnsResolver: Dns? = null,
 	customHeaders: Map<String, String>? = null
 ): OkHttpClient.Builder {
-	return OkHttpClient.Builder().apply {
+	return sharedOkHttpClient.newBuilder().apply {
 		proxyUrl?.let {
 			proxy(extractProxyConfigFromUrl(it))
 		}
 
-		connectTimeout(3, TimeUnit.SECONDS)
+		connectTimeout(10, TimeUnit.SECONDS)
 
 		if (trustAllCerts) {
 			val noopTrustManager = NoopTrustManager()

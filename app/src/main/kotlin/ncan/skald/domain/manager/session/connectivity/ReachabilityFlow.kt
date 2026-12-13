@@ -6,6 +6,7 @@
 
 package ncan.skald.domain.manager.session.connectivity
 
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,8 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -44,7 +45,11 @@ class ReachabilityFlow(
 	private val sessionManager: SessionManager
 ) : AutoCloseable {
 	private sealed interface Trigger {
-		data class NetworkEvent(val event: NetworkStatus) : Trigger
+		data class NetworkSummary(
+			val lost: Boolean,
+			val validated: Boolean,
+			val metered: Boolean
+		) : Trigger
 		data object SessionReady : Trigger
 		data object OfflineModeChanged : Trigger
 	}
@@ -62,10 +67,34 @@ class ReachabilityFlow(
 		}.map { }
 	}
 
+	private val networkTriggers: Flow<Trigger> = network.status
+		.mapNotNull { status ->
+			when (status) {
+				is NetworkStatus.NetworkLost -> Trigger.NetworkSummary(
+					lost = true,
+					validated = false,
+					metered = false
+				)
+				is NetworkStatus.NetworkAvailable -> Trigger.NetworkSummary(
+					lost = false,
+					validated = true,
+					metered = network.isMetered.value
+				)
+				is NetworkStatus.NetworkCapsChanged -> Trigger.NetworkSummary(
+					lost = false,
+					validated = status.caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+					metered = status.caps.isMetered()
+				)
+				is NetworkStatus.LinkPropertiesChanged -> null
+				else -> null
+			}
+		}
+		.distinctUntilChanged()
+
 	private val triggers: Flow<Trigger> = merge(
-		network.status.map { Trigger.NetworkEvent(it) },
+		networkTriggers,
 		sessionManager.sessionState.signedInTransitions().map { Trigger.SessionReady },
-		snapshotFlow { preferenceManager.offlineMode }.map { Trigger.OfflineModeChanged }
+		snapshotFlow { preferenceManager.offlineMode }.distinctUntilChanged().map { Trigger.OfflineModeChanged }
 	)
 
 	@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -75,7 +104,7 @@ class ReachabilityFlow(
 			val mode = preferenceManager.offlineMode
 			val offline = mode == OfflineMode.Forced ||
 				(mode == OfflineMode.NoWiFi && network.isMetered.value) ||
-				(trigger is Trigger.NetworkEvent && trigger.event is NetworkStatus.NetworkLost)
+				(trigger is Trigger.NetworkSummary && trigger.lost)
 
 			if (offline) {
 				emit(ConnectivityState.Offline)

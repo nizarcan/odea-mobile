@@ -44,9 +44,11 @@ class LyricsRepository(
 	private val songDao: SongDao,
 	private val settings: Settings,
 	private val sessionManager: SessionManager
-) {
+) : AutoCloseable {
 
-	private val client = HttpClient {
+	private val client = HttpClient(ncan.skald.util.network.buildKtorEngine(
+		ncan.skald.util.network.buildOkHttpConfig().build()
+	)) {
 		install(HttpTimeout) {
 			requestTimeoutMillis = 40000
 			connectTimeoutMillis = 40000
@@ -54,6 +56,10 @@ class LyricsRepository(
 		}
 	}
 	private val json = Json { ignoreUnknownKeys = true }
+
+	override fun close() {
+		runCatching { client.close() }
+	}
 
 	// regex for finding parenthesis as they are often for crediting producers which can make lrclib
 	// miss a search. example "songTitle (prod. producer123)"

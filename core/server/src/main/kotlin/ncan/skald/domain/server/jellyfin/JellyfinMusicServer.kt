@@ -7,6 +7,8 @@
 package ncan.skald.domain.server.jellyfin
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.operations.ImageApi
@@ -147,21 +149,24 @@ class JellyfinMusicServer(
 		return result.items.map { it.toDomainAlbum() }
 	}
 
-	override suspend fun getAlbum(id: String): DomainAlbum {
+	override suspend fun getAlbum(id: String): DomainAlbum = coroutineScope {
 		val albumUuid = id.toUuid()
-		val albumDto = libraryApi.getItem(userId = userId, itemId = albumUuid).content
-		val songsResult = libraryApi.getItems(
-			userId = userId,
-			parentId = albumUuid,
-			includeItemTypes = listOf(BaseItemKind.AUDIO),
-			recursive = true,
-			sortBy = listOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER),
-			sortOrder = listOf(SortOrder.ASCENDING),
-			fields = listOf(ItemFields.MEDIA_STREAMS, ItemFields.PRIMARY_IMAGE_ASPECT_RATIO)
-		).content
+		val albumDtoDeferred = async { libraryApi.getItem(userId = userId, itemId = albumUuid).content }
+		val songsDeferred = async {
+			libraryApi.getItems(
+				userId = userId,
+				parentId = albumUuid,
+				includeItemTypes = listOf(BaseItemKind.AUDIO),
+				recursive = true,
+				sortBy = listOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER),
+				sortOrder = listOf(SortOrder.ASCENDING),
+				fields = listOf(ItemFields.MEDIA_STREAMS, ItemFields.PRIMARY_IMAGE_ASPECT_RATIO)
+			).content
+		}
 
-		val songs = songsResult.items.map { it.toDomainSong() }
-		return albumDto.toDomainAlbum(songs)
+		val albumDto = albumDtoDeferred.await()
+		val songs = songsDeferred.await().items.map { it.toDomainSong() }
+		albumDto.toDomainAlbum(songs)
 	}
 
 	override suspend fun getSong(id: String): DomainSong {
@@ -516,9 +521,15 @@ class JellyfinMusicServer(
 		return "$baseUrl/Items/$id/Images/Primary$query"
 	}
 
-	override suspend fun getCoverArt(id: String, size: String?): ByteArray = withContext(Dispatchers.IO) {
-		val url = getCoverArtUrl(id, size)
-		java.net.URL(url).readBytes()
+	override suspend fun getCoverArt(id: String, size: String?): ByteArray {
+		val sizePx = size?.toIntOrNull()
+		return imageApi.getItemImage(
+			itemId = id.toUuid(),
+			imageType = ImageType.PRIMARY,
+			fillWidth = sizePx,
+			fillHeight = sizePx,
+			quality = 90
+		).content
 	}
 
 	override fun getAvatarUrl(username: String): String {
@@ -530,12 +541,10 @@ class JellyfinMusicServer(
 	}
 
 	override suspend fun isImageAbsent(playlistId: String): Boolean {
-		try {
-			imageApi.getItemImage(playlistId.toUuid(), ImageType.PRIMARY)
-			return true
-		} catch (_: Exception) {
-			return false
-		}
+		return runCatching {
+			val item = libraryApi.getItem(userId = userId, itemId = playlistId.toUuid()).content
+			item.imageTags?.containsKey(ImageType.PRIMARY) != true
+		}.getOrDefault(true)
 	}
 
 	override suspend fun uploadPlaylistCover(id: String, bytes: ByteArray, contentType: String?) {

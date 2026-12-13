@@ -14,8 +14,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -26,6 +24,7 @@ import ncan.skald.domain.manager.session.connectivity.ConnectivityManager
 import ncan.skald.domain.manager.session.connectivity.NetworkStatus
 import ncan.skald.util.TTLLruCache
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class SkaldDnsResolver(
@@ -41,7 +40,28 @@ class SkaldDnsResolver(
 		maxSize = 50,
 		defaultTtlMillis = TimeUnit.MINUTES.toMillis(5)
 	)
+	private val hostLocks = ConcurrentHashMap<String, Any>()
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+	@Volatile
+	private var cachedAddresses: List<String> = emptyList()
+	@Volatile
+	private var cachedHosts: List<String> = emptyList()
+	@Volatile
+	private var cachedHostMap: Map<String, String> = emptyMap()
+
+	private fun refreshAlternateCacheIfNeeded(current: List<String>) {
+		if (current === cachedAddresses || current == cachedAddresses) return
+		val extractedHosts = current.map { it.extractHost() }
+		val map = buildMap(extractedHosts.size) {
+			for (i in extractedHosts.indices) {
+				put(extractedHosts[i], current[i])
+			}
+		}
+		cachedHosts = extractedHosts
+		cachedHostMap = map
+		cachedAddresses = current
+	}
 
 	init {
 		scope.launch {
@@ -56,26 +76,33 @@ class SkaldDnsResolver(
 	override fun close() {
 		scope.cancel()
 		lookupCache.clear()
+		hostLocks.clear()
 	}
 
 	/* shorthand for invalidating the lookup cache */
 	fun invalidate() = lookupCache.clear()
 
 	override fun lookup(hostname: String): List<InetAddress> {
-		val fromCache = lookupCache.get(hostname)
-		if (fromCache == null) {
+		lookupCache.get(hostname)?.let { return it }
+
+		val lock = hostLocks.getOrPut(hostname) { Any() }
+		synchronized(lock) {
+			lookupCache.get(hostname)?.let { return it }
 			val toCache = resolve(hostname)
 			lookupCache.put(hostname, toCache)
 			return toCache
 		}
-		return fromCache
 	}
 
 	fun resolve(hostname: String): List<InetAddress> {
 		val serverDomain = settings.getString(instanceUrlKey, "").toUri().host
 		val systemAddresses = Dns.SYSTEM.lookup(hostname)
 		if (hostname != serverDomain) return systemAddresses
-		val alternates = hosts.mapNotNull {
+		val current = accountPreferences.alternateServerAddresses
+		if (current.isEmpty()) return systemAddresses
+		refreshAlternateCacheIfNeeded(current)
+
+		val alternates = cachedHosts.mapNotNull {
 			runCatching {
 				InetAddress.getByName(it)
 			}.getOrNull()
@@ -84,44 +111,32 @@ class SkaldDnsResolver(
 		return (systemAddresses + alternates).sortedByDescending { it.isLocalOrPrivate() }
 	}
 
-	private val addresses: List<String>
-		get() = accountPreferences.alternateServerAddresses
-
-	private val hosts: List<String>
-		get() = addresses.map { it.extractHost() }
-
-	private val hostMap: Map<String, String>
-		get() = hosts.zip(addresses).toMap()
-
-	val requestInterceptor: Interceptor
-		get() = Interceptor { chain ->
-			var request = chain.request()
-			val host = request.url.host
-
-			val lookupResult = runBlocking {
-				withContext(Dispatchers.IO) {
-					try {
-						this@SkaldDnsResolver.lookup(host)
-					} catch (_: Exception) {
-						emptyList()
-					}
-				}
-			}
-
-			val localResolution = lookupResult.firstOrNull { it.isLocalOrPrivate() }
-			val localHost = hostMap[localResolution?.hostAddress]
-
-			val scheme = localHost?.extractScheme() ?: "http"
-			val port = localHost?.extractPort()
-
-			val newUrl = request.url.newBuilder().build(scheme, port)
-
-			if (localResolution != null) {
-				request = request.newBuilder().url(newUrl).build()
-			}
-
-			chain.proceed(request)
+	val requestInterceptor: Interceptor = Interceptor { chain ->
+		var request = chain.request()
+		val currentAlternates = accountPreferences.alternateServerAddresses
+		if (currentAlternates.isEmpty()) {
+			return@Interceptor chain.proceed(request)
 		}
+
+		refreshAlternateCacheIfNeeded(currentAlternates)
+		val host = request.url.host
+		val lookupResult = try {
+			this@SkaldDnsResolver.lookup(host)
+		} catch (_: Exception) {
+			emptyList()
+		}
+
+		val localResolution = lookupResult.firstOrNull { it.isLocalOrPrivate() }
+		val localHost = localResolution?.hostAddress?.let { cachedHostMap[it] }
+		if (localResolution != null && localHost != null) {
+			val scheme = localHost.extractScheme() ?: "http"
+			val port = localHost.extractPort()
+			val newUrl = request.url.newBuilder().build(scheme, port)
+			request = request.newBuilder().url(newUrl).build()
+		}
+
+		chain.proceed(request)
+	}
 
 	private fun HttpUrl.Builder.build(scheme: String, port: Int? = null): HttpUrl {
 		this.scheme(scheme)

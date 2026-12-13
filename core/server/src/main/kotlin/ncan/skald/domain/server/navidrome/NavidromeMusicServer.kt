@@ -6,6 +6,10 @@
 
 package ncan.skald.domain.server.navidrome
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ncan.skald.domain.model.DomainAlbum
 import ncan.skald.domain.model.DomainShare
 import ncan.skald.domain.model.DomainShareItem
@@ -25,23 +29,29 @@ class NavidromeMusicServer(
 	private val baseUrl: String,
 	private val username: String
 ) : MusicServer by delegate, ShareServer, PlaylistCoverServer {
+	private val detectionMutex = Mutex()
 	@Volatile
 	private var isNavidrome: Boolean? = null
 
 	private suspend fun navidromeOrNull(): NavidromeClient? {
-		val navidrome = isNavidrome ?: delegate.serverInfo()
-			.type
-			.equals("navidrome", ignoreCase = true)
-			.also { isNavidrome = it }
+		val detected = isNavidrome ?: detectionMutex.withLock {
+			isNavidrome ?: delegate.serverInfo()
+				.type
+				.equals("navidrome", ignoreCase = true)
+				.also { isNavidrome = it }
+		}
 
-		return this.navidrome.takeIf { navidrome }
+		return this.navidrome.takeIf { detected }
 	}
 
-	override suspend fun getAlbum(id: String): DomainAlbum {
-		val album = delegate.getAlbum(id)
-		val paths = navidromeOrNull()?.getAlbumSongPaths(id).orEmpty()
+	override suspend fun getAlbum(id: String): DomainAlbum = coroutineScope {
+		val albumDeferred = async { delegate.getAlbum(id) }
+		val pathsDeferred = async { navidromeOrNull()?.getAlbumSongPaths(id).orEmpty() }
 
-		return album.copy(
+		val album = albumDeferred.await()
+		val paths = pathsDeferred.await()
+
+		if (paths.isEmpty()) album else album.copy(
 			songs = album.songs.map { song ->
 				paths[song.id]?.let { song.copy(filePath = it) } ?: song
 			}

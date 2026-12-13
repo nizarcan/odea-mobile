@@ -30,6 +30,8 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -53,6 +55,8 @@ class NavidromeClient(
 			json(json)
 		}
 	}
+
+	private val loginMutex = Mutex()
 
 	@Volatile
 	private var authToken: String? = null
@@ -160,15 +164,28 @@ class NavidromeClient(
 			builder()
 		}
 
-		var response = send(authToken ?: login())
+		val initialToken = authToken ?: ensureToken(failedToken = null)
+		var response = send(initialToken)
 		if (response.status == HttpStatusCode.Unauthorized) {
-			response = send(login())
+			val refreshedToken = ensureToken(failedToken = initialToken)
+			response = send(refreshedToken)
 		}
 
 		return response
 	}
 
-	private suspend fun login(): String {
+	private suspend fun ensureToken(failedToken: String?): String {
+		return loginMutex.withLock {
+			val current = authToken
+			if (current != null && current != failedToken) {
+				current
+			} else {
+				loginLocked()
+			}
+		}
+	}
+
+	private suspend fun loginLocked(): String {
 		val response = client.post("$baseUrl/auth/login") {
 			contentType(ContentType.Application.Json)
 			setBody(NavidromeCredentials(username = username, password = password))
