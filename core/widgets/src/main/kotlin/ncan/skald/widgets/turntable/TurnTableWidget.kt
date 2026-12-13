@@ -38,6 +38,7 @@ class TurnTableWidget : NowPlayingWidget() {
 
 	override val sizeMode = SizeMode.Exact
 	override val stateDefinition = PreferencesGlanceStateDefinition
+	override val artworkSizePx: Int = 360
 
 	@Composable
 	override fun Content(

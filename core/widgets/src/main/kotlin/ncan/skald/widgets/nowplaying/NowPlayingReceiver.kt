@@ -12,7 +12,9 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.state.updateAppWidgetState
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
@@ -29,6 +31,10 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
 		super.onReceive(context, intent)
 
+		if (intent.action != "${context.packageName}.NOW_PLAYING_UPDATED") {
+			return
+		}
+
 		val isPlaying = intent.getBooleanExtra("isPlaying", false)
 		val title = intent.getStringExtra("title") ?: ""
 		val artist = intent.getStringExtra("artist") ?: ""
@@ -36,7 +42,7 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 
 		val pendingResult = goAsync()
 
-		MainScope().launch {
+		widgetUpdateScope.launch {
 			try {
 				val glanceIds = GlanceAppWidgetManager(context).getGlanceIds(widgetClass)
 				glanceIds.forEach { id ->
@@ -52,5 +58,9 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 				runCatching { pendingResult.finish() }
 			}
 		}
+	}
+
+	private companion object {
+		val widgetUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	}
 }

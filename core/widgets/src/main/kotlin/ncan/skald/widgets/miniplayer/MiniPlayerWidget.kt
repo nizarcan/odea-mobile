@@ -45,6 +45,7 @@ class MiniPlayerWidget : NowPlayingWidget() {
 
 	override val sizeMode = SizeMode.Exact
 	override val stateDefinition = PreferencesGlanceStateDefinition
+	override val artworkSizePx: Int = 256
 
 	@SuppressLint("RestrictedApi")
 	@Composable

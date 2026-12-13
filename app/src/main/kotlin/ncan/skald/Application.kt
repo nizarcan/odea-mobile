@@ -7,9 +7,12 @@
 package ncan.skald
 
 import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +26,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import ncan.skald.di.ActivityProvider
 import ncan.skald.di.initKoin
+import ncan.skald.domain.accounts.AccountSessions
 import ncan.skald.domain.accounts.AndroidAccountMigration
 import ncan.skald.domain.accounts.AccountStore
 import ncan.skald.domain.accounts.LegacyAccountMigration
@@ -30,7 +34,16 @@ import ncan.skald.domain.accounts.SettingsAccountKeyValueStore
 import ncan.skald.domain.update.AppUpdater
 import kotlin.system.exitProcess
 
-class Application : android.app.Application() {
+class Application : android.app.Application(), SingletonImageLoader.Factory {
+	override fun newImageLoader(context: Context): ImageLoader {
+		return runCatching {
+			GlobalContext.get()
+				.get<AccountSessions>()
+				.current.value.scope.get<ImageLoader>()
+		}.getOrElse {
+			ImageLoader.Builder(context).build()
+		}
+	}
 	override fun onCreate() {
 		super.onCreate()
 

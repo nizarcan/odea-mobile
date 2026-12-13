@@ -472,33 +472,43 @@ class ExoControllerHandler(
 		}
 
 		val currentSong = state.value.currentSong
-		val displayArtist = currentSong?.artists?.joinToString { it.name }
-			?.ifBlank { currentSong.artistName }
+		scope.launch(Dispatchers.IO) {
+			if (!hasInstalledWidgets()) return@launch
 
-		val intent =
-			Intent("${context.packageName}.NOW_PLAYING_UPDATED").apply {
-				setPackage(context.packageName)
-				putExtra("isPlaying", isPlaying)
-				putExtra(
-					"title",
-					currentSong?.title ?: "Unknown song"
-				)
-				putExtra(
-					"artist",
-					displayArtist ?: "Unknown artist"
-				)
-				putExtra(
-					"artUrl",
-					currentSong?.coverArtId?.let { id ->
-						downloadManager.getCoverArtFile(id)
-							?.toUri()
-							?.toString()
-							?: sessionManager.getCoverArtUrl(id)
-					})
+			val displayArtist = currentSong?.artists?.joinToString { it.name }
+				?.ifBlank { currentSong.artistName }
+
+			val artUrl = currentSong?.coverArtId?.let { id ->
+				downloadManager.getCoverArtFile(id)
+					?.toUri()
+					?.toString()
+					?: sessionManager.getCoverArtUrl(id)
 			}
 
-		context.sendBroadcast(intent)
+			val intent =
+				Intent("${context.packageName}.NOW_PLAYING_UPDATED").apply {
+					setPackage(context.packageName)
+					putExtra("isPlaying", isPlaying)
+					putExtra("title", currentSong?.title ?: "Unknown song")
+					putExtra("artist", displayArtist ?: "Unknown artist")
+					putExtra("artUrl", artUrl)
+				}
+
+			context.sendBroadcast(intent)
+		}
 		updatePlaybackFlags()
+	}
+
+	private fun hasInstalledWidgets(): Boolean {
+		val manager = android.appwidget.AppWidgetManager.getInstance(context) ?: return false
+		val miniIds = manager.getAppWidgetIds(
+			android.content.ComponentName(context, ncan.skald.widgets.miniplayer.MiniPlayerReceiver::class.java)
+		)
+		if (miniIds.isNotEmpty()) return true
+		val turnTableIds = manager.getAppWidgetIds(
+			android.content.ComponentName(context, ncan.skald.widgets.turntable.TurnTableReceiver::class.java)
+		)
+		return turnTableIds.isNotEmpty()
 	}
 
 	private fun updatePlaybackFlags(isLoading: Boolean = controller.playbackState == Player.STATE_BUFFERING) {
