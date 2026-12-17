@@ -1,0 +1,5 @@
+Playback now continues where you left off when you get back in the car with Android Auto. Your queue, song, album and position are saved by the playback service itself, so car-only sessions no longer restore an older session from the phone.
+
+Playback position is now saved periodically and when pausing, seeking, changing tracks or closing the app, and is restored precisely. Reconnecting while the app is still running keeps the live queue instead of replacing it.
+
+Audiobooks get the same fixes: the current book and track are remembered, progress is saved locally as well as synced to your server, and offline or slow connections fall back to the last saved position instead of starting over.
