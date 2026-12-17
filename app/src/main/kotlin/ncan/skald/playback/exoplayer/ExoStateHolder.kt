@@ -61,8 +61,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ncan.skald.R
@@ -128,6 +126,7 @@ class ExoStateHolder(
 	private var progressListener: AudiobookProgressExoListener? = null
 	private var chapterControls: AudiobookChapterControls? = null
 	private var discordIntegration: ExoDiscordIntegration? = null
+	private var statePersister: PlaybackStatePersister? = null
 
 	private data class OriginalMediaMetadata(
 		val title: CharSequence?,
@@ -666,30 +665,44 @@ class ExoStateHolder(
 			player.currentMediaItemIndex
 		)
 
+		// Own the playback state in the service stack so Android Auto sessions persist without UI.
+		statePersister = PlaybackStatePersister(
+			player = player,
+			stateRepository = stateRepository,
+			songRepository = songRepository,
+			scope = listenerScope
+		).also { it.start() }
+
 		isInitialized = true
 		onPlayerCreated?.invoke(this@ExoStateHolder)
-
-		// Restore persisted shuffle/repeat modes asynchronously off the main thread
-		val createdPlayer = player
-		listenerScope.launch(Dispatchers.IO) {
-			val savedState = runCatching { stateRepository.getState() }.getOrNull() ?: return@launch
-			withContext(Dispatchers.Main) {
-				if (isInitialized && player === createdPlayer) {
-					createdPlayer.shuffleModeEnabled = savedState.isShuffleEnabled
-					createdPlayer.repeatMode = savedState.repeatMode
-				}
-			}
-		}
 	}
 
 	suspend fun flushAudiobookProgress() {
 		progressListener?.flushForSwitch()
 	}
 
+	/** Flushes the persisted queue/position, e.g. before an account switch or service stop. */
+	suspend fun flushPlaybackState() {
+		statePersister?.flush()
+	}
+
+	/** Blocking flush for Android lifecycle callbacks. */
+	fun flushPlaybackStateBlocking() {
+		statePersister?.flushBlocking()
+	}
+
 	/** Releases the player (the service owned media session stays alive). */
 	@Synchronized
 	fun releasePlayer() {
 		if (!isInitialized) return
+
+		// capture the final position while the player is still alive
+		statePersister?.let { persister ->
+			runCatching { persister.flushBlocking() }
+				.onFailure { Logger.w(TAG, "Could not flush playback state before release", it) }
+			persister.close()
+		}
+		statePersister = null
 
 		// let the service move its session off this player before it is released
 		runCatching { onPlayerReleasing?.invoke(this) }

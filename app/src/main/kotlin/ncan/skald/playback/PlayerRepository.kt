@@ -17,14 +17,12 @@ import androidx.media3.session.MediaController
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
@@ -455,8 +453,8 @@ class PlayerRepository(
 			savedState.queue.map { it.toMediaItem() }
 		}
 
-		val index =
-			if (savedState.currentIndex in mediaItems.indices) savedState.currentIndex else 0
+		val index = savedState.resolveResumeIndex(savedState.queue)
+		val position = savedState.resolveResumePositionMs(savedState.queue, index)
 
 		controllerHandler?.startOrder(mediaItems.size, index)
 
@@ -469,38 +467,12 @@ class PlayerRepository(
 		}
 		controllerHandler?.pushOrder()
 
-		val songDurationMs =
-			savedState.queue.getOrNull(index)?.duration?.inWholeMilliseconds ?: 0L
-
-		val position = if (songDurationMs > 0) {
-			(savedState.progress * songDurationMs).toLong()
-		} else {
-			0L
-		}
-
 		controller.seekTo(index, position)
 		controller.prepare()
 		if (!savedState.isPaused) {
 			controller.play()
 		}
 		checkAndAutoFillQueue()
-	}
-
-	@OptIn(FlowPreview::class)
-	private fun observeAndSaveState() = launch {
-		uiState
-			.distinctUntilChanged { old, new ->
-				old.currentIndex == new.currentIndex &&
-					old.queue == new.queue &&
-					old.shuffleOrder == new.shuffleOrder &&
-					old.isPaused == new.isPaused &&
-					old.repeatMode == new.repeatMode &&
-					old.isShuffleEnabled == new.isShuffleEnabled
-			}
-			.debounce(500.milliseconds)
-			.collect { state ->
-				stateRepository.setState(state.copy(progress = _progress.value))
-			}
 	}
 
 	private fun connectService() {
@@ -537,7 +509,6 @@ class PlayerRepository(
 				).also {
 					handler -> controllerHandler = handler
 					restoreState(controller)
-					observeAndSaveState()
 				}
 			)
 			downloadManager.allDownloads.first()
@@ -838,18 +809,11 @@ class PlayerRepository(
 	}
 
 	/**
-	 * Pauses and writes the current queue, index and position synchronously before the account's
-	 * scope is closed, so the account keeps its own saved queue.
+	 * Pauses before the account's scope is closed. The playback holder owns state persistence and
+	 * flushes the exact queue/position before its player is released.
 	 */
 	suspend fun prepareForAccountSwitch() = withContext(Dispatchers.Main.immediate) {
 		controller?.pause()
-		stateRepository.setState(
-			_uiState.value.copy(
-				progress = _progress.value,
-				isPaused = true,
-				isLoading = false
-			)
-		)
 	}
 
 	fun resume() = launch(Dispatchers.Main.immediate) {

@@ -81,6 +81,7 @@ import ncan.skald.playback.exoplayer.impl.BetterShuffleOrder
 import ncan.skald.playback.exoplayer.impl.cache.SkaldDataSource.Companion.buildCoverUri
 import ncan.skald.playback.exoplayer.toMediaItem
 import ncan.skald.preferences.PreferenceManager
+import ncan.skald.ui.core.PlayerUiState
 import ncan.skald.util.Logger
 import org.koin.core.scope.Scope
 import java.text.Collator
@@ -595,10 +596,32 @@ internal class CarMediaLibraryCallback(
 		controller: MediaSession.ControllerInfo,
 		isForPlayback: Boolean
 	): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+		// If the process is still alive, keep the live queue instead of overwriting it with an
+		// older persisted snapshot.
+		livePlayback()?.let { return@future it }
+
 		val library = library()
 		check(library.authenticated)
 		resume(library, restoreModes = isForPlayback)
 	}
+
+	/**
+	 * The live player's queue, when this process already has one loaded. Used so a reconnect
+	 * doesn't replace a newer in-memory queue/position with a stale persisted snapshot.
+	 */
+	private suspend fun livePlayback(): MediaSession.MediaItemsWithStartPosition? =
+		withContext(Dispatchers.Main) {
+			val player = holder()?.takeIf { it.isPlayerReady }?.player
+				?: return@withContext null
+			if (player.mediaItemCount <= 0) return@withContext null
+			val index = player.currentMediaItemIndex
+			if (index !in 0 until player.mediaItemCount) return@withContext null
+			MediaSession.MediaItemsWithStartPosition(
+				(0 until player.mediaItemCount).map(player::getMediaItemAt),
+				index,
+				player.currentPosition.coerceAtLeast(0L)
+			)
+		}
 
 	/**
 	 * Tapping an account in the Accounts tab: switch to it and resume what it played last (Android
@@ -608,24 +631,12 @@ internal class CarMediaLibraryCallback(
 		session: MediaLibrarySession,
 		accountId: String
 	): MediaSession.MediaItemsWithStartPosition {
-		val wasActive = accountSessions.current.value.accountId == accountId
 		switchAccount(session, accountId)
 		// make sure the returned queue lands on the new account's player
 		withContext(Dispatchers.Main) { attachPlayer() }
 
 		// tapping the active account keeps whatever is loaded and just plays it
-		if (wasActive) {
-			val existing = withContext(Dispatchers.Main) {
-				holder()?.takeIf { it.isPlayerReady }?.player?.takeIf { it.mediaItemCount > 0 }?.let {
-					MediaSession.MediaItemsWithStartPosition(
-						(0 until it.mediaItemCount).map(it::getMediaItemAt),
-						it.currentMediaItemIndex,
-						it.currentPosition
-					)
-				}
-			}
-			if (existing != null) return existing
-		}
+		livePlayback()?.let { return it }
 
 		val library = library()
 		check(library.authenticated)
@@ -640,10 +651,11 @@ internal class CarMediaLibraryCallback(
 		val saved = library.stateRepository.getState()
 
 		if (library.isBook) {
-			// the server keeps the exact listening position of books
+			// the server keeps the exact listening position of books; the persisted playback state
+			// is used as fallback when progress is unavailable (e.g. offline cold start)
 			val albumId = saved.currentSong?.albumId
 				?: library.albumDao.getRecentAlbums().firstOrNull()?.albumId
-			return bookStart(library, requireNotNull(albumId) { "No recent playback" })
+			return bookStart(library, requireNotNull(albumId) { "No recent playback" }, saved)
 		}
 
 		val queue = saved.queue.filter { library.allowed(it.explicitStatus) }
@@ -657,12 +669,8 @@ internal class CarMediaLibraryCallback(
 			)
 		}
 
-		val currentId = saved.currentSong?.id
-		val index = saved.currentIndex.takeIf { queue.getOrNull(it)?.id == currentId }
-			?: queue.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-		val position = if (queue[index].id == currentId) {
-			(saved.progress * queue[index].duration.inWholeMilliseconds).toLong().coerceAtLeast(0)
-		} else 0L
+		val index = saved.resolveResumeIndex(queue)
+		val position = saved.resolveResumePositionMs(queue, index)
 
 		val queueIds = queue.map { it.id }
 		if (restoreModes) {
@@ -711,7 +719,8 @@ internal class CarMediaLibraryCallback(
 	/** A whole book, resumed from the server side listening position unless it is finished. */
 	private suspend fun bookStart(
 		library: Library,
-		albumId: String
+		albumId: String,
+		saved: PlayerUiState? = null
 	): MediaSession.MediaItemsWithStartPosition {
 		val tracks = albumSongs(library, albumId)
 		require(tracks.isNotEmpty()) { "Book has no audio" }
@@ -723,6 +732,14 @@ internal class CarMediaLibraryCallback(
 			mapBookPositionToTrack(tracks.map { it.duration }, progress.currentTime)?.let {
 				index = it.trackIndex
 				positionMs = it.offsetInTrack.inWholeMilliseconds
+			}
+		} else if (progress == null && saved != null && saved.currentSong?.albumId == albumId) {
+			val savedQueueIndex = saved.resolveResumeIndex(saved.queue)
+			val savedSongId = saved.queue.getOrNull(savedQueueIndex)?.id ?: saved.currentSong.id
+			val trackIndex = tracks.indexOfFirst { it.id == savedSongId }
+			if (trackIndex >= 0) {
+				index = trackIndex
+				positionMs = saved.resolveResumePositionMs(saved.queue, savedQueueIndex)
 			}
 		}
 

@@ -69,7 +69,6 @@ class AudiobookProgressExoListener(
 		val duration: Duration,
 		val timeListened: Duration,
 		val sessionId: String?,
-		val refreshMapping: Boolean = false,
 		val sampledAtMs: Long = Clock.System.now().toEpochMilliseconds(),
 		val ack: CompletableDeferred<Unit>? = null
 	)
@@ -285,7 +284,6 @@ class AudiobookProgressExoListener(
 
 	private fun emit(
 		kind: Kind,
-		refreshMapping: Boolean = false,
 		ack: CompletableDeferred<Unit>? = null
 	) {
 		val albumId = bookAlbumId ?: run {
@@ -340,7 +338,6 @@ class AudiobookProgressExoListener(
 				duration = total,
 				timeListened = listened,
 				sessionId = sessionId,
-				refreshMapping = refreshMapping,
 				ack = ack
 			)
 		)
@@ -371,6 +368,24 @@ class AudiobookProgressExoListener(
 	}
 
 	private suspend fun processInternal(sample: Sample) {
+		val durationMs = sample.duration.inWholeMilliseconds.coerceAtLeast(0L)
+		val fraction = if (durationMs > 0L) {
+			(sample.position.inWholeMilliseconds.toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+		} else {
+			0f
+		}
+		// Keep the local position current even if the server update fails or is queued offline.
+		progressRepository.updateLocalProgress(
+			DomainBookProgress(
+				albumId = sample.albumId,
+				currentTime = sample.position,
+				duration = sample.duration,
+				progress = fraction,
+				isFinished = sample.kind == Kind.FINISH,
+				lastUpdate = kotlin.time.Instant.fromEpochMilliseconds(sample.sampledAtMs)
+			)
+		)
+
 		val server = sessionManager.progress ?: return
 		val online = reachability.isReachable.value
 
@@ -404,23 +419,6 @@ class AudiobookProgressExoListener(
 					}
 				} else {
 					queue(sample)
-				}
-
-				if (sample.refreshMapping) {
-					val durationMs = sample.duration.inWholeMilliseconds.coerceAtLeast(0L)
-					val fraction = if (durationMs > 0L) {
-						(sample.position.inWholeMilliseconds.toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
-					} else 0f
-					progressRepository.updateLocalProgress(
-						DomainBookProgress(
-							albumId = sample.albumId,
-							currentTime = sample.position,
-							duration = sample.duration,
-							progress = fraction,
-							isFinished = false,
-							lastUpdate = kotlin.time.Instant.fromEpochMilliseconds(sample.sampledAtMs)
-						)
-					)
 				}
 			}
 
@@ -573,7 +571,7 @@ class AudiobookProgressExoListener(
 			}
 			stopTicker()
 			captureSnapshot()
-			emit(Kind.SYNC, refreshMapping = true)
+			emit(Kind.SYNC)
 		}
 	}
 

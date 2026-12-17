@@ -188,6 +188,8 @@ class ExoPlaybackService : MediaLibraryService(), KoinComponent {
 	}
 
 	override fun onTaskRemoved(rootIntent: Intent?) {
+		runCatching { attachedHolder?.flushPlaybackStateBlocking() }
+			.onFailure { Logger.w(TAG, "Could not flush playback state on task removal", it) }
 		// keep playing for Android Auto (and the notification) when the phone UI is swiped away
 		if (!isPlaybackOngoing) pauseAllPlayersAndStopSelf()
 	}
@@ -199,6 +201,8 @@ class ExoPlaybackService : MediaLibraryService(), KoinComponent {
 
 		// never create a holder here; only tear down the one that was attached
 		attachedHolder?.let { holder ->
+			runCatching { holder.flushPlaybackStateBlocking() }
+				.onFailure { Logger.w(TAG, "Could not flush playback state before destroy", it) }
 			detach(holder)
 			runCatching { holder.releasePlayer() }
 				.onFailure { Logger.e(TAG, "Could not release the player", it) }

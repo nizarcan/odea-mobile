@@ -165,6 +165,11 @@ class AccountSessions(
 		// connection to it) and attaches the next account's player once the switch is emitted
 		runCatching { session.createdOrNull(PlayerRepository::class)?.close() }
 			.onFailure { Logger.e(TAG, "Could not release the player", it) }
+		runCatching {
+			withTimeoutOrNull(QUIESCE_TIMEOUT_MS) {
+				session.createdOrNull(ExoStateHolder::class)?.flushPlaybackState()
+			}
+		}.onFailure { Logger.e(TAG, "Could not flush playback state before switching", it) }
 		runCatching { session.createdOrNull(ExoStateHolder::class)?.releasePlayer() }
 			.onFailure { Logger.e(TAG, "Could not release the session player", it) }
 	}

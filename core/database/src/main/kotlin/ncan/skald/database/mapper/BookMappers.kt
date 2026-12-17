@@ -53,6 +53,15 @@ fun DomainBookProgress.toProgressEntity(): BookProgressEntity = BookProgressEnti
 	finishedAt = if (isFinished) lastUpdate else null
 )
 
+fun BookProgressEntity.toDomainProgress(): DomainBookProgress = DomainBookProgress(
+	albumId = albumId,
+	currentTime = currentTime,
+	duration = duration,
+	progress = progress,
+	isFinished = isFinished,
+	lastUpdate = lastUpdate
+)
+
 fun SeriesEntity.toDomainSeries(books: List<DomainBook>): DomainSeries = DomainSeries(
 	id = seriesId,
 	name = name,

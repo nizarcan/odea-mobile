@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import ncan.skald.database.CacheDatabase
 import ncan.skald.database.dao.AlbumDao
 import ncan.skald.database.dao.AudiobookDao
+import ncan.skald.database.mapper.toDomainProgress
 import ncan.skald.database.mapper.toProgressEntity
 import ncan.skald.domain.manager.session.SessionManager
 import ncan.skald.domain.model.DomainBookProgress
@@ -74,16 +75,18 @@ class ProgressRepository(
 		albumId: String,
 		timeout: Duration = 2.seconds
 	): DomainBookProgress? {
-		val server = sessionManager.progress ?: return cached(albumId)
+		val fallback = cached(albumId)
+			?: audiobookDao.getProgress(albumId)?.toDomainProgress()?.also(::remember)
+		val server = sessionManager.progress ?: return fallback
 
 		val result = withTimeoutOrNull(timeout) {
 			runCatching { server.getProgress(albumId) }
 		}
 
 		return when {
-			result == null -> cached(albumId)
-			result.isSuccess -> result.getOrNull()?.also(::remember)
-			else -> cached(albumId)
+			result == null -> fallback
+			result.isSuccess -> result.getOrNull()?.also(::remember) ?: fallback
+			else -> fallback
 		}
 	}
 
