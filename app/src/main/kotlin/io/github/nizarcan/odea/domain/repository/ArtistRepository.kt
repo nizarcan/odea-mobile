@@ -19,12 +19,14 @@ import io.github.nizarcan.odea.domain.manager.session.SyncManager
 import io.github.nizarcan.odea.domain.model.DomainArtist
 import io.github.nizarcan.odea.domain.model.DomainArtistListType
 import io.github.nizarcan.odea.domain.model.DomainFilter
+import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 import kotlin.time.Clock
 
 class ArtistRepository(
 	private val artistDao: ArtistDao,
 	private val syncManager: SyncManager,
-	private val dbRepository: DbRepository
+	private val dbRepository: DbRepository,
+	private val syncCoordinator: SyncCoordinator
 ) {
 	private fun getLocalData(
 		listType: DomainArtistListType,
@@ -50,7 +52,7 @@ class ArtistRepository(
 		listType: DomainArtistListType,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainArtist>> {
-		dbRepository.syncArtists().getOrThrow()
+		(syncCoordinator.joinRunningFullSync() ?: dbRepository.syncArtists()).getOrThrow()
 		return getLocalData(listType, filters)
 	}
 

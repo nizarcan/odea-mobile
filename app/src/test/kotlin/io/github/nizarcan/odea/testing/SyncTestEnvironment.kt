@@ -172,6 +172,7 @@ class SyncTestEnvironment(
 
 	override fun close() {
 		if (!closed.compareAndSet(false, true)) return
+		runCatching { syncCoordinator.close() }
 		runCatching { sessionManager.close() }
 		runCatching { accountSession.scope.close() }
 		runCatching { koinApplication.close() }

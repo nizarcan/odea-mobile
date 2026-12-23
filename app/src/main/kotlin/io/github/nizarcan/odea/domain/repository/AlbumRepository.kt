@@ -19,12 +19,13 @@ import io.github.nizarcan.odea.domain.manager.session.SyncManager
 import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainAlbumListType
 import io.github.nizarcan.odea.domain.model.DomainFilter
+import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 import kotlin.time.Clock
 
 class AlbumRepository(
 	private val albumDao: AlbumDao,
 	private val syncManager: SyncManager,
-	private val dbRepository: DbRepository
+	private val syncCoordinator: SyncCoordinator
 ) {
 	suspend fun getAlbumById(id: String) = albumDao.getAlbumById(id)?.toDomainModel()
 
@@ -53,7 +54,7 @@ class AlbumRepository(
 		reversed: Boolean,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainAlbum>> {
-		dbRepository.syncLibrarySongs().getOrThrow()
+		syncCoordinator.run(force = true).getOrThrow()
 		return getLocalData(listType, reversed, filters)
 	}
 

@@ -241,7 +241,10 @@ fun LibraryScreen() {
 		(playlistsState as? UiState.Error)?.error,
 		(artistsState as? UiState.Error)?.error,
 		(genresState as? UiState.Error)?.error
-	).mapNotNull { it?.stackTraceToString() }.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+	).filterNotNull()
+		.distinctBy { it.cause ?: it }
+		.takeIf { it.isNotEmpty() }
+		?.joinToString("\n\n") { it.stackTraceToString() }
 
 	ErrorSnackBar(
 		error = flattenedErrors?.let { Error(it) },

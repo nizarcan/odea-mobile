@@ -18,11 +18,12 @@ import io.github.nizarcan.odea.domain.manager.session.SyncManager
 import io.github.nizarcan.odea.domain.model.DomainFilter
 import io.github.nizarcan.odea.domain.model.DomainSong
 import io.github.nizarcan.odea.domain.model.DomainSongListType
+import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 import kotlin.time.Clock
 
 class SongRepository(
 	private val songDao: SongDao,
-	private val dbRepository: DbRepository,
+	private val syncCoordinator: SyncCoordinator,
 	private val syncManager: SyncManager,
 	private val sessionManager: SessionManager
 ) {
@@ -75,7 +76,7 @@ class SongRepository(
 		reversed: Boolean = false,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainSong>> {
-		dbRepository.syncLibrarySongs().getOrThrow()
+		syncCoordinator.run(force = true).getOrThrow()
 		return getLocalData(listType, reversed, filters)
 	}
 

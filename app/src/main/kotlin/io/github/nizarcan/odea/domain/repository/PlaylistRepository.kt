@@ -20,10 +20,12 @@ import io.github.nizarcan.odea.database.query.toSqlQuery
 import io.github.nizarcan.odea.domain.model.DomainFilter
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.domain.model.DomainPlaylistListType
+import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 
 class PlaylistRepository(
 	private val playlistDao: PlaylistDao,
 	private val dbRepository: DbRepository,
+	private val syncCoordinator: SyncCoordinator
 ) {
 	private suspend fun getLocalData(
 		listType: DomainPlaylistListType,
@@ -43,6 +45,11 @@ class PlaylistRepository(
 		reversed: Boolean,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainPlaylist>> {
+		syncCoordinator.joinRunningFullSync()?.let { result ->
+			result.getOrThrow()
+			return getLocalData(listType, reversed, filters)
+		}
+
 		val playlists = dbRepository.syncPlaylists().getOrThrow()
 		val semaphore = Semaphore(8)
 		coroutineScope {

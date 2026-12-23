@@ -16,10 +16,12 @@ import io.github.nizarcan.odea.database.dao.GenreDao
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.query.toGenreSqlQuery
 import io.github.nizarcan.odea.domain.model.DomainGenre
+import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 
 class GenreRepository(
 	private val genreDao: GenreDao,
-	private val dbRepository: DbRepository
+	private val dbRepository: DbRepository,
+	private val syncCoordinator: SyncCoordinator
 ) {
 	private fun getLocalData(): Flow<PagingData<DomainGenre>> {
 		return Pager(
@@ -34,7 +36,7 @@ class GenreRepository(
 	}
 
 	private suspend fun refreshLocalData(): Flow<PagingData<DomainGenre>> {
-		dbRepository.syncGenres().getOrThrow()
+		(syncCoordinator.joinRunningFullSync() ?: dbRepository.syncGenres()).getOrThrow()
 		return getLocalData()
 	}
 

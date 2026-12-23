@@ -68,8 +68,7 @@ class SettingsDataStorageViewModel(
 	fun rebuildDatabase() {
 		viewModelScope.launch(Dispatchers.IO) {
 			syncManager.stopPeriodicSyncAndWait()
-			syncCoordinator.awaitIdle()
-			dbRepository.removeEverything()
+			syncCoordinator.whileIdle { dbRepository.removeEverything() }
 			pendingActionCount.value = 0
 			syncManager.triggerManualSync()
 		}

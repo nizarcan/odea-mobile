@@ -131,7 +131,7 @@ val managerModule = module {
 			)
 		}
 		scopedOf(::SyncActionProcessor)
-		scopedOf(::SyncCoordinator)
+		scopedOf(::SyncCoordinator).onClose { it?.close() }
 		scoped {
 			get<AccountSession>().track(
 				SyncManager(

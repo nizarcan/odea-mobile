@@ -7,6 +7,10 @@
 package io.github.nizarcan.odea.domain.sync
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import io.github.nizarcan.odea.preferences.AccountPreferences
@@ -23,7 +27,9 @@ class SyncCoordinator(
 	private val actionProcessor: SyncActionProcessor,
 	private val accountPreferences: AccountPreferences,
 	private val sessionManager: SessionManager
-) {
+) : AutoCloseable {
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val fullSync = SharedSync(scope, ::runFullSync)
 	private val mutex = Mutex()
 	private val fullSyncThreshold = 1.hours
 
@@ -37,17 +43,28 @@ class SyncCoordinator(
 		) > fullSyncThreshold
 	}
 
+	/** Joins the full sync that is already running, if any, instead of queueing another one. */
 	suspend fun run(
 		force: Boolean = false,
 		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
+	): Result<Unit> = if (isFullSyncDue(force)) {
+		fullSync.joinOrStart(onProgress)
+	} else {
+		fullSync.joinRunning() ?: processActions()
+	}
+
+	/**
+	 * Waits for the running full sync, which also covers artists, playlists and genres. Returns
+	 * `null` when none is running.
+	 */
+	suspend fun joinRunningFullSync(): Result<Unit>? = fullSync.joinRunning()
+
+	private suspend fun runFullSync(
+		onProgress: suspend (Float, Int) -> Unit
 	): Result<Unit> = mutex.withLock {
 		if (!isLoggedIn) return@withLock Result.success(Unit)
 
-		val actionResult = actionProcessor.processPending()
-
-		if (!isFullSyncDue(force)) {
-			return@withLock actionResult
-		}
+		actionProcessor.processPending()
 
 		Logger.i("SyncCoordinator", "Starting full library pull...")
 
@@ -68,7 +85,10 @@ class SyncCoordinator(
 		actionProcessor.processPending()
 	}
 
-	suspend fun awaitIdle() {
-		mutex.withLock { }
+	/** Runs [block] while no sync can touch the library. A sync that starts meanwhile waits. */
+	suspend fun <T> whileIdle(block: suspend () -> T): T = mutex.withLock { block() }
+
+	override fun close() {
+		scope.cancel()
 	}
 }
