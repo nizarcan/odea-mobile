@@ -142,7 +142,7 @@ class FakeSubsonicServer {
 		}
 
 		return when (request.endpoint) {
-			"ping" -> success()
+			"ping", "scrobble", "reportPlayback" -> success()
 			"getOpenSubsonicExtensions" -> success(
 				"openSubsonicExtensions",
 				buildJsonArray {

@@ -278,7 +278,9 @@ class SubsonicMusicServer(
 				mediaType = MediaType.SONG,
 				positionMs = positionMs,
 				state = apiState,
-				playbackRate = playbackRate
+				playbackRate = playbackRate,
+				// the app scrobbles on its own, otherwise the server would count the play again
+				ignoreScrobble = true
 			)
 		}
 	}
