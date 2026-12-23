@@ -17,6 +17,7 @@ import io.github.nizarcan.odea.R
 import io.github.nizarcan.odea.domain.model.DomainSong
 import io.github.nizarcan.odea.domain.repository.CollectionRepository
 import io.github.nizarcan.odea.ui.core.UiState
+import io.github.nizarcan.odea.util.Logger
 import io.github.nizarcan.odea.util.toFileSize
 import io.github.nizarcan.odea.util.toHoursMinutesSeconds
 
@@ -34,12 +35,20 @@ class SongDetailViewModel(
 		viewModelScope.launch {
 			val song = repository.getSongById(songId)
 			if (song != null) {
-				songState.value = UiState.Success(song)
-				info.value = getInfo(song)
+				showSong(song)
+				runCatching { repository.getServerFilePath(songId) }
+					.onFailure { Logger.w("SongDetailViewModel", "could not load the file path", it) }
+					.getOrNull()
+					?.let { showSong(song.copy(filePath = it)) }
 			} else {
 				songState.value = UiState.Error(Exception("Unknown song"))
 			}
 		}
+	}
+
+	private fun showSong(song: DomainSong) {
+		songState.value = UiState.Success(song)
+		info.value = getInfo(song)
 	}
 
 	fun getInfo(song: DomainSong): PersistentList<Pair<Int, String?>> =

@@ -13,7 +13,6 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.header
-import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -71,19 +70,6 @@ class NavidromeClient(
 		return json.decodeFromString<NavidromeSong>(
 			response.bodyAsText()
 		).absolutePath
-	}
-
-	suspend fun getAlbumSongPaths(albumId: String): Map<String, String> {
-		val response = authorizedRequest {
-			method = HttpMethod.Get
-			url("$baseUrl/api/song")
-			parameter("_filters", """{"album_id":"$albumId"}""")
-			accept(ContentType.Application.Json)
-		}
-
-		return json.decodeFromString<List<NavidromeSong>>(
-			response.bodyAsText()
-		).associate { it.id to it.absolutePath }
 	}
 
 	suspend fun getPlaylistInfo(id: String): NavidromePlaylist {

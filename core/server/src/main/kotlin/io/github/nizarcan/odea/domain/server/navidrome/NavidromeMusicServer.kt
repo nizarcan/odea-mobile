@@ -6,11 +6,8 @@
 
 package io.github.nizarcan.odea.domain.server.navidrome
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainShare
 import io.github.nizarcan.odea.domain.model.DomainShareItem
 import io.github.nizarcan.odea.domain.model.DomainSong
@@ -44,20 +41,6 @@ class NavidromeMusicServer(
 		}
 
 		return this.navidrome.takeIf { detected }
-	}
-
-	override suspend fun getAlbum(id: String): DomainAlbum = coroutineScope {
-		val albumDeferred = async { delegate.getAlbum(id) }
-		val pathsDeferred = async { navidromeOrNull()?.getAlbumSongPaths(id).orEmpty() }
-
-		val album = albumDeferred.await()
-		val paths = pathsDeferred.await()
-
-		if (paths.isEmpty()) album else album.copy(
-			songs = album.songs.map { song ->
-				paths[song.id]?.let { song.copy(filePath = it) } ?: song
-			}
-		)
 	}
 
 	override suspend fun getSong(id: String): DomainSong {

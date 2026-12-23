@@ -256,6 +256,7 @@ dependencies {
 
 	testImplementation(libs.junit)
 	testImplementation(libs.kotlin.test.junit)
+	testImplementation(libs.kotlinx.coroutines.test)
 	testImplementation(libs.ktor.client.mock)
 	testImplementation(libs.androidx.sqlite.bundled.jvm)
 	testImplementation(libs.androidx.sqlite.jvm)

@@ -74,6 +74,10 @@ class CollectionRepository(
 		.getSongById(songId)
 		?.toDomainModel()
 
+	/** Navidrome only reports made up paths while syncing, the real one takes a request per song. */
+	suspend fun getServerFilePath(songId: String): String? =
+		sessionManager.api.getSong(songId).filePath
+
 	suspend fun getAlbumInfo(albumId: String): DomainAlbumInfo {
 		return sessionManager.api.getAlbumInfo(albumId)
 	}
