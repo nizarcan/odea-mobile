@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import io.github.nizarcan.odea.database.query.toSqlQuery
 import io.github.nizarcan.odea.database.relation.PlaylistWithSongs
-import io.github.nizarcan.odea.domain.manager.session.isOwnedBy
 import io.github.nizarcan.odea.domain.model.DomainPlaylistListType
 import io.github.nizarcan.odea.testing.FakeSubsonicServer
 import io.github.nizarcan.odea.testing.FakeSubsonicServer.FakePlaylist
@@ -63,7 +62,8 @@ class PlaylistVisibilityTest {
 		assertEquals(expected.size, dao.observePlaylistCount(owner).first())
 		assertEquals(
 			expected,
-			sessionManager.api.getPlaylists().filter { isOwnedBy(it.owner, owner) }.map { it.id }.toSet()
+			PlaylistRepository(dao, dbRepository, syncCoordinator, playlistVisibility)
+				.getEditablePlaylists(fullRefresh = false).map { it.id }.toSet()
 		)
 	}
 

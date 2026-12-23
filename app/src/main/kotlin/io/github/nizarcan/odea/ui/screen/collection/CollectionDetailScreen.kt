@@ -203,7 +203,7 @@ fun CollectionDetailScreen(
 					onSetStarred = if (collection !is DomainPlaylist) {
 						{ viewModel.starAlbum(it) }
 					} else null,
-					refreshCollection = { viewModel.refreshCollection(false) }
+					onOpenMenu = { viewModel.reloadLocalState() }
 				)
 			},
 			bottomBar = {

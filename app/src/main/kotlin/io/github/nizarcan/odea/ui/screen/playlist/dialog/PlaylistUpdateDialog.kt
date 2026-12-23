@@ -112,7 +112,7 @@ fun PlaylistUpdateDialog(
 		action = {
 			IconButton(
 				onClick = {
-					viewModel.refreshResults()
+					viewModel.refreshResults(fullRefresh = true)
 				},
 				enabled = state !is UiState.Loading,
 				content = {
@@ -193,7 +193,7 @@ fun PlaylistUpdateDialog(
 			navigateAfterwards = false,
 			songIds = songIds,
 			onDismissRequest = { createDialogShown = false },
-			onRefresh = { viewModel.refreshResults() }
+			onRefresh = { viewModel.refreshResults(fullRefresh = false) }
 		)
 	}
 }

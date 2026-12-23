@@ -17,12 +17,14 @@ import io.github.nizarcan.odea.database.dao.PlaylistDao
 import io.github.nizarcan.odea.database.dao.SongDao
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.mapper.toEntity
+import io.github.nizarcan.odea.domain.manager.session.MetadataCache
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainAlbumInfo
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.domain.model.DomainSong
 import io.github.nizarcan.odea.domain.model.DomainSongCollection
+import io.github.nizarcan.odea.domain.server.PlaylistCoverServer
 
 class CollectionRepository(
 	private val albumDao: AlbumDao,
@@ -31,6 +33,9 @@ class CollectionRepository(
 	private val dbRepository: DbRepository,
 	private val sessionManager: SessionManager
 ) {
+	private val metadataCache
+		get() = sessionManager.metadataCache
+
 	suspend fun getLocalData(collectionId: String): DomainSongCollection {
 		return albumDao.getAlbumById(collectionId)?.toDomainModel()
 			?: playlistDao.getPlaylistById(collectionId)?.toDomainModel()
@@ -38,6 +43,7 @@ class CollectionRepository(
 	}
 
 	private suspend fun refreshLocalData(collection: DomainSongCollection): DomainSongCollection {
+		metadataCache.invalidate(collection.id)
 		when (collection) {
 			is DomainAlbum -> {
 				val album = sessionManager.api.getAlbum(collection.id)
@@ -76,10 +82,39 @@ class CollectionRepository(
 
 	/** Navidrome only reports made up paths while syncing, the real one takes a request per song. */
 	suspend fun getServerFilePath(songId: String): String? =
-		sessionManager.api.getSong(songId).filePath
+		metadataCache.get(MetadataCache.Kind.SongFilePath, songId) {
+			sessionManager.api.getSong(songId).filePath
+		}
 
-	suspend fun getAlbumInfo(albumId: String): DomainAlbumInfo {
-		return sessionManager.api.getAlbumInfo(albumId)
+	suspend fun getAlbumInfo(albumId: String): DomainAlbumInfo =
+		metadataCache.get(MetadataCache.Kind.AlbumInfo, albumId) {
+			sessionManager.api.getAlbumInfo(albumId)
+		}
+
+	/** Whether the playlist has no cover of its own that could be removed. */
+	suspend fun isPlaylistCoverAbsent(playlistId: String): Boolean {
+		val covers = sessionManager.playlistCovers ?: return false
+		return metadataCache.get(MetadataCache.Kind.PlaylistCoverAbsent, playlistId) {
+			covers.isImageAbsent(playlistId)
+		}
+	}
+
+	suspend fun uploadPlaylistCover(playlistId: String, bytes: ByteArray, contentType: String?) =
+		changePlaylistCover(playlistId) { it.uploadPlaylistCover(playlistId, bytes, contentType) }
+
+	suspend fun removePlaylistCover(playlistId: String) =
+		changePlaylistCover(playlistId) { it.removePlaylistCover(playlistId) }
+
+	private suspend fun changePlaylistCover(
+		playlistId: String,
+		change: suspend (PlaylistCoverServer) -> Unit
+	) {
+		val covers = sessionManager.playlistCovers ?: error("Playlist covers are not supported")
+		try {
+			change(covers)
+		} finally {
+			metadataCache.invalidate(playlistId)
+		}
 	}
 
 	suspend fun removeSongFromPlaylist(playlistId: String, position: Int) {

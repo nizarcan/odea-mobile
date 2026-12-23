@@ -44,7 +44,3 @@ class PlaylistVisibility(
 			?.takeIf { reportsOwners && it.hasRole("admin") }
 	}
 }
-
-/** Playlists without a known owner stay visible, like in the database queries. */
-fun isOwnedBy(playlistOwner: String?, owner: String?): Boolean =
-	owner == null || playlistOwner == null || playlistOwner.equals(owner, ignoreCase = true)

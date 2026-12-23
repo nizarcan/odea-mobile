@@ -61,6 +61,20 @@ class PlaylistRepository(
 		return getLocalData(listType, reversed, filters)
 	}
 
+	/** The synced playlists songs can be added to. Ones the server does not know yet are left out. */
+	suspend fun getEditablePlaylists(fullRefresh: Boolean): List<DomainPlaylist> {
+		if (!fullRefresh) {
+			localEditablePlaylists().takeIf { it.isNotEmpty() }?.let { return it }
+		}
+		(syncCoordinator.joinRunningFullSync() ?: dbRepository.syncPlaylists()).getOrThrow()
+		return localEditablePlaylists()
+	}
+
+	private suspend fun localEditablePlaylists() = playlistDao
+		.getPlaylistsPage(limit = Int.MAX_VALUE, offset = 0, owner = playlistVisibility.owner)
+		.filterNot { it.playlistId.startsWith("local_") }
+		.map { it.toDomainModel() }
+
 	suspend fun getPlaylists(
 		fullRefresh: Boolean,
 		listType: DomainPlaylistListType,

@@ -106,11 +106,20 @@ class CollectionDetailViewModel(
 			CollectionViewState(
 				collection = collection,
 				isCoverAbsent = runCatching {
-					sessionManager.playlistCovers?.isImageAbsent(playlistId = collectionId)
-				}.getOrNull() ?: false
+					repository.isPlaylistCoverAbsent(collectionId)
+				}.getOrDefault(false)
 			)
 		}
 		setSuccess(state)
+	}
+
+	/** Picks up local changes such as stars and ratings, the server is not asked. */
+	fun reloadLocalState() = launch {
+		val collection = repository.getLocalData(collectionId)
+		val album = collection as? DomainAlbum
+		val isStarred = album != null && albumRepository.isAlbumStarred(album.id)
+		val rating = album?.let { albumRepository.getAlbumRating(it.id) } ?: 0
+		updateData { it.copy(collection = collection, starred = isStarred, rating = rating) }
 	}
 
 	fun selectSong(song: DomainSong, index: Int) = updateData {
@@ -134,8 +143,7 @@ class CollectionDetailViewModel(
 		val playlist = data?.collection as? DomainPlaylist ?: return
 		launch {
 			runCatching {
-				sessionManager.playlistCovers?.uploadPlaylistCover(playlist.id, bytes, contentType)
-					?: error("Playlist cover upload is not supported")
+				repository.uploadPlaylistCover(playlist.id, bytes, contentType)
 			}.onSuccess {
 				snackBarManager.notify(R.string.notice_cover_uploaded)
 				refreshCollection(true)
@@ -150,8 +158,7 @@ class CollectionDetailViewModel(
 		val playlist = data?.collection as? DomainPlaylist ?: return
 		launch {
 			runCatching {
-				sessionManager.playlistCovers?.removePlaylistCover(playlist.id)
-					?: error("Playlist cover removal is not supported")
+				repository.removePlaylistCover(playlist.id)
 			}.onSuccess {
 				snackBarManager.notify(R.string.notice_cover_removed)
 				refreshCollection(true)
@@ -175,13 +182,13 @@ class CollectionDetailViewModel(
 	fun starSelectedSong() = launch {
 		val selection = uiState.value.data?.selectedSong ?: return@launch
 		songRepository.starSong(selection.id)
-		refreshCollection(false)
+		reloadLocalState()
 	}
 
 	fun unstarSelectedSong() = launch {
 		val selection = uiState.value.data?.selectedSong ?: return@launch
 		songRepository.unstarSong(selection.id)
-		refreshCollection(false)
+		reloadLocalState()
 	}
 
 	fun rateSelectedSong(rating: Int) = launch {
@@ -204,7 +211,7 @@ class CollectionDetailViewModel(
 			} else {
 				albumRepository.unstarAlbum(collection.id)
 			}
-			refreshCollection(false)
+			reloadLocalState()
 		}
 	}
 

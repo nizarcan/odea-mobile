@@ -145,6 +145,8 @@ class SessionManager(
 
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+	val metadataCache = MetadataCache(scope)
+
 	val username: String
 		get() = readString("username")
 
@@ -398,6 +400,7 @@ class SessionManager(
 		settings.remove(key("serverInfo", accountId))
 		if (accountId == this.accountId) {
 			ttlLruCache.clear()
+			metadataCache.clear()
 			api = serverFactory.create(
 				baseUrl = "",
 				credentials = ServerCredentials.Token("", "")
@@ -412,9 +415,11 @@ class SessionManager(
 	override fun close() {
 		scope.cancel()
 		ttlLruCache.clear()
+		metadataCache.clear()
 	}
 
 	fun refreshClient() {
+		metadataCache.clear()
 		api = serverFactory.create(
 			baseUrl = instanceUrl,
 			credentials = storedCredentials(accountId)

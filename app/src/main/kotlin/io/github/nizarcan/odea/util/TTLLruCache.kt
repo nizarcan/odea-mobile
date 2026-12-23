@@ -7,48 +7,44 @@
 package io.github.nizarcan.odea.util
 
 import android.os.SystemClock
-import android.util.LruCache
 
 class TTLLruCache<K, V>(
-    maxSize: Int, 
-    private val defaultTtlMillis: Long = 60_000L
+	private val maxSize: Int,
+	private val defaultTtlMillis: Long = 60_000L,
+	private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime
 ) {
 	private data class CacheEntry<V>(
-        val value: V,
-        val expiryTimeMillis: Long
-    )
+		val value: V,
+		val expiryTimeMillis: Long
+	)
 
-	private val lruCache = LruCache<K, CacheEntry<V>>(maxSize)
+	private val entries = object : LinkedHashMap<K, CacheEntry<V>>(16, 0.75f, true) {
+		override fun removeEldestEntry(eldest: Map.Entry<K, CacheEntry<V>>) = size > maxSize
+	}
 
 	@Synchronized
-    fun get(key: K): V? {
-        val entry = lruCache.get(key) ?: return null
+	fun get(key: K): V? {
+		val entry = entries[key] ?: return null
 
-        if (SystemClock.elapsedRealtime() > entry.expiryTimeMillis) {
-            lruCache.remove(key)
-            return null
-        }
+		if (elapsedRealtime() > entry.expiryTimeMillis) {
+			entries.remove(key)
+			return null
+		}
 
-        return entry.value
-    }
+		return entry.value
+	}
 
-    @Synchronized
-    fun put(key: K, value: V, ttlMillis: Long = defaultTtlMillis) {
-        val expiryTime = SystemClock.elapsedRealtime() + ttlMillis
-        lruCache.put(key, CacheEntry(value, expiryTime))
-    }
+	@Synchronized
+	fun put(key: K, value: V, ttlMillis: Long = defaultTtlMillis) {
+		entries[key] = CacheEntry(value, elapsedRealtime() + ttlMillis)
+	}
 
-    @Synchronized
-    fun remove(key: K): V? {
-        return lruCache.remove(key)?.value
-    }
+	@Synchronized
+	fun remove(key: K): V? = entries.remove(key)?.value
 
-    @Synchronized
-    fun clear() {
-        lruCache.evictAll()
-    }
+	@Synchronized
+	fun clear() = entries.clear()
 
-    fun size(): Int {
-        return lruCache.size()
-    }
+	@Synchronized
+	fun size(): Int = entries.size
 }

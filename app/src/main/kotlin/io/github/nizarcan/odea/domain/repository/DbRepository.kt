@@ -44,6 +44,7 @@ import io.github.nizarcan.odea.database.entity.SongEntity
 import io.github.nizarcan.odea.database.mapper.toBookMetadataEntity
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.mapper.toEntity
+import io.github.nizarcan.odea.domain.manager.session.MetadataCache
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainAlbumListType
@@ -701,7 +702,9 @@ class DbRepository(
 	}
 
 	suspend fun fetchArtistMetadata(artistId: String): Result<DomainArtist> = runDbOp {
-		val artistInfo = sessionManager.api.getArtistInfo(artistId)
+		val artistInfo = sessionManager.metadataCache.get(MetadataCache.Kind.ArtistInfo, artistId) {
+			sessionManager.api.getArtistInfo(artistId)
+		}
 		val simIds = artistInfo.similarArtists.map { it.id }
 
 		val currentEntity = artistDao.getArtistById(artistId)
