@@ -8,6 +8,7 @@ package io.github.nizarcan.odea.di
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class CoverArtSizingTest {
 	@Test
@@ -58,6 +59,29 @@ class CoverArtSizingTest {
 			sized.url
 		)
 		assertEquals("ar-1#size=200", sized.cacheKey)
+	}
+
+	private fun largerThan(targetPx: Int, vararg cached: String) = largerCachedCoverArt(
+		baseUrl = "https://music.example.com/rest/getCoverArt.view?id=ar-1",
+		targetPx = targetPx,
+		coverArtId = "ar-1",
+		isCached = { it in cached }
+	)
+
+	@Test
+	fun aLargerCachedCoverReplacesADownload() {
+		val larger = largerThan(100, "ar-1#size=4096", "ar-1#size=512", "ar-1#size=50")
+
+		assertEquals("ar-1#size=512", larger?.cacheKey)
+		assertEquals(
+			"https://music.example.com/rest/getCoverArt.view?id=ar-1&size=512",
+			larger?.url
+		)
+	}
+
+	@Test
+	fun aSmallerCachedCoverIsNotUsed() {
+		assertNull(largerThan(512, "ar-1#size=50", "ar-1#size=200", "ar-2#size=1024"))
 	}
 
 	@Test

@@ -11,40 +11,21 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
 import io.github.nizarcan.odea.domain.model.DomainChatMessage
 import org.koin.compose.koinInject
-import io.github.nizarcan.odea.preferences.AccountPreferences
-import io.github.nizarcan.odea.domain.manager.session.SessionManager
-import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
+import io.github.nizarcan.odea.ui.util.rememberAvatarRequest
 
 @Composable
 fun ChatMessageItem(
 	message: DomainChatMessage
 ) {
-	val coilPlatformContext = LocalCoilPlatformContext.current
-
 	val imageLoader = koinInject<ImageLoader>()
-	val sessionManager = koinInject<SessionManager>()
-	val accountPreferences = koinInject<AccountPreferences>()
-
-	val avatarModel = remember(message.username, accountPreferences.customHeaders) {
-		val networkHeaders = NetworkHeaders.Builder().apply {
-			accountPreferences.customHeadersMap().forEach { (key, value) -> add(key, value) }
-		}.build()
-		ImageRequest.Builder(coilPlatformContext)
-			.data(sessionManager.api.getAvatarUrl(message.username))
-			.httpHeaders(networkHeaders)
-			.build()
-	}
+	val avatarModel = rememberAvatarRequest(message.username)
 
 	ListItem(
 		content = { Text(message.username) },

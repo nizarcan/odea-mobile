@@ -8,9 +8,13 @@ package io.github.nizarcan.odea.domain.accounts
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 class AccountStoreTest {
 	private class FakeStore : AccountKeyValueStore {
@@ -84,6 +88,20 @@ class AccountStoreTest {
 			accounts.coverCacheKey("one", "cover-1") !=
 				accounts.coverCacheKey("two", "cover-1")
 		)
+	}
+
+	@Test
+	fun avatarCacheKeysStayTheSameForADay() {
+		val accounts = AccountStore(FakeStore())
+		val morning = Instant.parse("2026-05-01T06:00:00Z")
+		val key = accounts.avatarCacheKey("account-1", "anna", morning)
+
+		assertEquals(key, accounts.avatarCacheKey("account-1", "anna", morning + 12.hours))
+		assertNotEquals(key, accounts.avatarCacheKey("account-1", "anna", morning + 24.hours))
+		assertNotEquals(key, accounts.avatarCacheKey("account-1", "ben", morning))
+		assertNotEquals(key, accounts.avatarCacheKey("account-2", "anna", morning))
+		assertTrue(accounts.isAvatarCacheKey("account-1", key))
+		assertFalse(accounts.isAvatarCacheKey("account-1", accounts.coverCacheKey("account-1", "al-1")))
 	}
 
 	@Test

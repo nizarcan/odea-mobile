@@ -11,6 +11,22 @@ internal data class SizedCoverArtUrl(
 	val cacheKey: String
 )
 
+internal val COVER_ART_BUCKETS = intArrayOf(50, 100, 200, 512, 1024, 4096)
+
+/**
+ * The smallest cached version of a cover that is larger than [targetPx]. Scaling it down is free,
+ * unlike another download of the same picture.
+ */
+internal fun largerCachedCoverArt(
+	baseUrl: String,
+	targetPx: Int,
+	coverArtId: String?,
+	isCached: (cacheKey: String) -> Boolean
+): SizedCoverArtUrl? = COVER_ART_BUCKETS.asSequence()
+	.filter { it > targetPx }
+	.map { sizedCoverArtUrl(baseUrl, it.toString(), serverSizedUrl = null, coverArtId) }
+	.firstOrNull { isCached(it.cacheKey) }
+
 /**
  * Computes the network URL and the image cache key for a cover displayed at
  * [subsonicTargetSize] (a bucket from `SizeInterceptor`).

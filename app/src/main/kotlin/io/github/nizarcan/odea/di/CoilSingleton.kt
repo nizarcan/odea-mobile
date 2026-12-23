@@ -63,12 +63,14 @@ class CoilSingleton(
 	}
 
 	private fun targetBucketPx(width: Dimension): Int? =
-		(width as? Dimension.Pixels)?.let { pixels -> SIZES.minBy { abs(it - pixels.px) } }
+		(width as? Dimension.Pixels)?.let { pixels -> COVER_ART_BUCKETS.minBy { abs(it - pixels.px) } }
 
 	// https://slack-chats.kotlinlang.org/t/8294624/hi-i-m-using-coil-to-load-images-in-compose-and-i-need-to-se
 	private inner class SizeInterceptor : Interceptor {
 		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
 			val request = chain.request
+			if (accountStore.isAvatarCacheKey(accountId, request.diskCacheKey)) return chain.proceed()
+
 			val width = chain.size.width
 			val targetPx = targetBucketPx(width)
 			val requiredPx = targetPx ?: CoverResolutionTracker.ORIGINAL_PX
@@ -78,7 +80,7 @@ class CoilSingleton(
 				return chain.proceed()
 			}
 
-			val sizedRequest = if (width is Dimension.Pixels && request.data is String) {
+			val sizedRequest = if (targetPx != null && request.data is String) {
 				val url = (request.data as String).replace(SIZE_PARAM_REGEX, "")
 				val targetSize = targetPx.toString()
 
@@ -90,7 +92,7 @@ class CoilSingleton(
 
 				// servers with server side image sizing (ABS) get a fixed width bucket in the URL,
 				// everyone else keeps the historical `size` query parameter
-				val serverSizedUrl = sessionManager.api.resizeCoverArtUrl(url, width.px)
+				val serverSizedUrl = sessionManager.api.resizeCoverArtUrl(url, (width as Dimension.Pixels).px)
 				val sized = sizedCoverArtUrl(
 					baseUrl = url,
 					subsonicTargetSize = targetSize,
@@ -100,18 +102,20 @@ class CoilSingleton(
 				val sizedCacheKey = accountPrefix + sized.cacheKey
 
 				val (finalData, finalCacheKey) = withContext(Dispatchers.IO) {
-					val diskCache = caches.diskCache
+					val isCached = { key: String ->
+						caches.diskCache.openSnapshot(key)?.use { true } == true
+					}
 					when {
-						diskCache.openSnapshot(sizedCacheKey)?.use { true } == true -> {
-							sized.url.toUri() to sizedCacheKey
-						}
-
-						baseKey != null && diskCache.openSnapshot(baseKey)?.use { true } == true -> {
-							request.data to baseKey
-						}
-
+						isCached(sizedCacheKey) -> sized.url.toUri() to sizedCacheKey
+						baseKey != null && isCached(baseKey) -> request.data to baseKey
 						else -> {
-							sized.url.toUri() to sizedCacheKey
+							val larger = if (serverSizedUrl == null) {
+								largerCachedCoverArt(url, targetPx, idParam) { isCached(accountPrefix + it) }
+							} else {
+								null
+							}
+							val best = larger ?: sized
+							best.url.toUri() to accountPrefix + best.cacheKey
 						}
 					}
 				}
@@ -177,6 +181,8 @@ class CoilSingleton(
 	private inner class LocalCoverInterceptor : Interceptor {
 		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
 			val request = chain.request
+			if (accountStore.isAvatarCacheKey(accountId, request.diskCacheKey)) return chain.proceed()
+
 			val requiredPx = targetBucketPx(chain.size.width) ?: CoverResolutionTracker.ORIGINAL_PX
 			if (isUsableMemoryHit(request, requiredPx)) {
 				return chain.proceed()
@@ -208,7 +214,6 @@ class CoilSingleton(
 	private companion object {
 		const val IMAGE_REQUESTS_PER_HOST = 4
 		const val DEFAULT_CROSSFADE_MS = 200
-		val SIZES = intArrayOf(50, 100, 200, 512, 1024, 4096)
 		val SIZE_PARAM_REGEX = Regex("[?&]size=[0-9]+")
 	}
 

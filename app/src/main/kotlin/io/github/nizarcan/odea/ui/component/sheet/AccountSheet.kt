@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import io.github.nizarcan.odea.R
@@ -97,6 +98,7 @@ import io.github.nizarcan.odea.ui.component.layout.TopBarButton
 import io.github.nizarcan.odea.ui.navigation.Screen
 import io.github.nizarcan.odea.designsystem.theme.positive
 import io.github.nizarcan.odea.ui.util.label
+import io.github.nizarcan.odea.ui.util.rememberAvatarRequest
 
 private enum class AccountSheetView {
 	Accounts,
@@ -147,19 +149,9 @@ fun AccountSheet(
 		initialValue = SheetValue.Hidden,
 		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
 	)
-	var profilePictureUrl by remember { mutableStateOf<String?>(null) }
-
-	LaunchedEffect(Unit) {
-		try {
-			sessionManager.username
-				.takeIf { it.isNotBlank() }
-				?.let { username ->
-					profilePictureUrl = sessionManager.api.getAvatarUrl(username)
-				}
-		} catch (_: Exception) {
-			profilePictureUrl = null
-		}
-	}
+	val profilePicture = sessionManager.username
+		.takeIf { it.isNotBlank() }
+		?.let { rememberAvatarRequest(it) }
 
 	val scope = rememberCoroutineScope()
 	val animateToDismiss = {
@@ -199,7 +191,7 @@ fun AccountSheet(
 				activeAccountId = activeAccountId,
 				switchingAccountId = switchingAccountId,
 				librarySizes = librarySizes,
-				profilePictureUrl = profilePictureUrl,
+				profilePicture = profilePicture,
 				onAccountClick = { account ->
 					if (account.id != activeAccountId && switchingAccountId == null) {
 						animateToDismiss()
@@ -285,7 +277,7 @@ private fun AccountsView(
 	activeAccountId: String?,
 	switchingAccountId: String?,
 	librarySizes: Map<String, Int?>,
-	profilePictureUrl: String?,
+	profilePicture: ImageRequest?,
 	onAccountClick: (Account) -> Unit,
 	onAddServer: () -> Unit,
 	onManage: () -> Unit,
@@ -319,9 +311,10 @@ private fun AccountsView(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(12.dp)
 			) {
-				if (profilePictureUrl != null) {
+				if (profilePicture != null) {
 					SubcomposeAsyncImage(
-						model = profilePictureUrl,
+						model = profilePicture,
+						imageLoader = koinInject(),
 						contentDescription = null,
 						modifier = Modifier
 							.size(56.dp)

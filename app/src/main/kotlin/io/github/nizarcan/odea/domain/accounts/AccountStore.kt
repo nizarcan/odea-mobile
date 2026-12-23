@@ -7,6 +7,9 @@
 package io.github.nizarcan.odea.domain.accounts
 
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * Persists the account list and the active account. Credentials and connection preferences live
@@ -162,6 +165,21 @@ class AccountStore(
 
 	fun coverCacheKey(accountId: String?, coverArtId: String): String =
 		coverCachePrefix(accountId) + coverArtId
+
+	private fun avatarCachePrefix(accountId: String?): String = coverCachePrefix(accountId) + "avatar:"
+
+	/**
+	 * The URL of an avatar contains a new salt every time. The key changes once a day, because
+	 * nothing tells when somebody picked another picture.
+	 */
+	fun avatarCacheKey(
+		accountId: String?,
+		username: String,
+		now: Instant = Clock.System.now()
+	): String = avatarCachePrefix(accountId) + username + "#day=" + now.epochSeconds.seconds.inWholeDays
+
+	fun isAvatarCacheKey(accountId: String?, cacheKey: String?): Boolean =
+		cacheKey?.startsWith(avatarCachePrefix(accountId)) == true
 
 	fun coverCacheKey(accountId: String?, coverArtId: String?, coverVersion: String?): String =
 		coverCacheKey(accountId, listOfNotNull(coverArtId, coverVersion).joinToString("_"))
