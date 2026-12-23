@@ -1,12 +1,12 @@
 /*
- * Skald, an Audiobookshelf client for Android (fork of Navic)
+ * Odea, an Audiobookshelf client for Android (fork of Navic)
  * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 plugins {
-	alias(libs.plugins.skald.application)
-	alias(libs.plugins.skald.application.compose)
+	alias(libs.plugins.odea.application)
+	alias(libs.plugins.odea.application.compose)
 	alias(libs.plugins.kotlin.serialization)
 }
 
@@ -24,7 +24,7 @@ val includeGitInfo = providers.gradleProperty("includeGitInfo")
 	.getOrElse(false)
 
 android {
-	namespace = "ncan.skald"
+	namespace = "io.github.nizarcan.odea"
 
 	buildFeatures {
 		resValues = true
@@ -42,7 +42,7 @@ android {
 	}
 
 	defaultConfig {
-		applicationId = "ncan.skald"
+		applicationId = "io.github.nizarcan.odea"
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		versionCode = 6
@@ -73,7 +73,7 @@ android {
 
 		debug {
 			applicationIdSuffix = ".debug"
-			resValue("string", "app_name", "Skald (Dev)")
+			resValue("string", "app_name", "Odea (Dev)")
 			ndk {
 				abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86"))
 			}
@@ -148,9 +148,9 @@ androidComponents {
 	onVariants { variant ->
 		variant.outputs.forEach { output ->
 			output.outputFileName = if (variant.flavorName == "fdroid") {
-				"Skald.fdroid.apk"
+				"Odea.fdroid.apk"
 			} else {
-				"Skald.apk"
+				"Odea.apk"
 			}
 		}
 	}

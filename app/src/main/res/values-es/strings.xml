@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   -->
 
 <resources>
-    <string name="app_name" translatable="false">Skald</string>
+    <string name="app_name" translatable="false">Odea</string>
     <string name="title_library">Biblioteca</string>
     <string name="title_playlists">Listas de reproducción</string>
     <string name="title_settings">Ajustes</string>
@@ -100,7 +100,7 @@
     <string name="notice_copied">Copiado al portapapeles.</string>
     <string name="notice_expiry">Caduca en %1$s</string>
     <string name="notice_loading_lyrics">Cargando letra…\nEsto puede llevar un tiempo.</string>
-    <string name="info_app_version">Skald %1$s</string>
+    <string name="info_app_version">Odea %1$s</string>
     <string name="info_action_is_permanent">Esta acción no se puede deshacer</string>
     <string name="info_error">Algo salió mal.</string>
     <string name="info_error_show">Mostrar detalles</string>
@@ -344,7 +344,7 @@
     <string name="subtitle_download_quality">Ajuste la calidad de la música descargada</string>
     <string name="subtitle_dynamic_theming">Ajuste dinámicamente los temas de álbum y artista en función de la portada</string>
     <string name="subtitle_app_icon_designer">Diseñado por: %1$s</string>
-    <string name="subtitle_local_network_denied">Necesita otorgar a Skald acceso a la red para que su servidor sea accesible.</string>
+    <string name="subtitle_local_network_denied">Necesita otorgar a Odea acceso a la red para que su servidor sea accesible.</string>
     <string name="option_artist_image_shape">Forma de la imagen de artista</string>
     <string name="option_sort_year">Año</string>
     <string name="option_choose_app_icon">Icono de la aplicación</string>
@@ -367,13 +367,13 @@
     <string name="info_repeat_off">Repetición apagada</string>
     <string name="info_repeat_one">Repetir una</string>
     <string name="info_repeat_all">Repetir todas</string>
-    <string name="info_app_icon">Cambiar el icono de la app cerrará Skald, pues Android requiere esto. Algunos iconos pueden parecer idénticos en su pantalla de inicio si su lanzador cambia dinámicamente los colores del icono.</string>
+    <string name="info_app_icon">Cambiar el icono de la app cerrará Odea, pues Android requiere esto. Algunos iconos pueden parecer idénticos en su pantalla de inicio si su lanzador cambia dinámicamente los colores del icono.</string>
     <string name="option_cover_art_action_show_lyrics">Mostrar letra</string>
     <string name="option_cover_art_action_disabled">Deshabilitada</string>
     <string name="title_discord_server">Servidor de Discord</string>
     <string name="title_lyric_providers">Proveedores de letras</string>
     <string name="title_github">GitHub</string>
-    <string name="title_link_confirmation">Saliendo de Skald</string>
+    <string name="title_link_confirmation">Saliendo de Odea</string>
     <string name="subtitle_configure_lyric_providers">Cambie el origen de las letras</string>
     <string name="option_auto_fill_queue">Auto-rellenar cola</string>
     <string name="subtitle_auto_fill_queue">Añadir una canción aleatoria a la cola cuando solo quede una</string>
@@ -449,7 +449,7 @@
     <string name="info_incorrect_credentials">Credenciales incorrectas. Por favor revíselas e inténtelo de nuevo.</string>
     <string name="title_integrations">Integraciones</string>
     <string name="action_edit_api_key">Editar clave API %1$s</string>
-    <string name="subtitle_notifications_denied">Debes dar permisos de notificaciones a Skald para recibir notificaciones de descarga y sincronización.</string>
+    <string name="subtitle_notifications_denied">Debes dar permisos de notificaciones a Odea para recibir notificaciones de descarga y sincronización.</string>
     <string name="subtitle_equalizer">Ajustar y mejorar audio</string>
     <string name="subtitle_equalizer_disabled">No disponible cuando la relegación de audio está activada</string>
     <string name="subtitle_audio_effects">Ajusta cómo se escucha la música</string>

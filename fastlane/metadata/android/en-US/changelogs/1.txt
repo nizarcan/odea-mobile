@@ -1,4 +1,4 @@
-First release. Skald is a fork of [Navic](https://codeberg.org/paige/Navic) that also plays audiobooks from Audiobookshelf.
+First release of the [Navic](https://codeberg.org/paige/Navic) fork with Audiobookshelf playback.
 
 Music (Navidrome, Subsonic, Jellyfin) works the same as in Navic. Audiobookshelf gets its own screens: home, library with series and authors, book pages, and a player built around chapters, with skip buttons, speed and an end-of-chapter sleep timer. Progress syncs with your server, and books can be downloaded for offline listening.
 

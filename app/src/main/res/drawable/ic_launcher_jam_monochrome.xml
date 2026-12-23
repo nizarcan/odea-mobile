@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="108dp"
+	android:height="108dp"
+	android:viewportWidth="108"
+	android:viewportHeight="108">
+	<group
+		android:name="mark"
+		android:scaleX="0.5256"
+		android:scaleY="0.5256"
+		android:translateX="27.72"
+		android:translateY="27.72">
+		<group
+			android:name="dial"
+			android:pivotX="50"
+			android:pivotY="50"
+			android:rotation="42">
+			<path
+				android:fillColor="#FF000000"
+				android:pathData="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" />
+			<path
+				android:fillColor="#FF000000"
+				android:pathData="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" />
+		</group>
+	</group>
+</vector>

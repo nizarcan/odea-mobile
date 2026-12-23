@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<color name="splash_background">#FF000000</color>
+	<color name="splash_background">#FF202220</color>
+	<color name="splash_mark">#FFE8E8E2</color>
+	<color name="splash_needle">#FFFF531E</color>
 </resources>

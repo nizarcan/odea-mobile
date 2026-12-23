@@ -1,74 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
-  ~ Copyright (c) 2026 Nizar Can
-  ~ SPDX-License-Identifier: GPL-3.0-only
+  ~ Odea splash and login mark: the dial turns into its 42 degree resting position.
+  ~ The vector is drawn in the resting state so reduced motion shows the final mark.
   -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:aapt="http://schemas.android.com/aapt">
 	<aapt:attr name="android:drawable">
-		<vector android:width="512dp" android:height="512dp" android:viewportWidth="108" android:viewportHeight="108">
-			<path android:name="stroke" android:pathData="M62.48,37.71 A10.35,10.35 0 1,0 54,54 A10.35,10.35 0 1,1 45.52,70.29" android:strokeColor="?android:colorForeground" android:strokeWidth="4.6" android:strokeLineCap="round" android:trimPathEnd="1" />
-			<group android:name="dot_top" android:pivotX="62.48" android:pivotY="37.71" android:scaleX="1" android:scaleY="1">
-				<path android:fillColor="?android:colorForeground" android:pathData="M55.81,37.71 a6.67,6.67 0 1,0 13.34,0 a6.67,6.67 0 1,0 -13.34,0 Z" />
+		<vector
+			android:width="512dp"
+			android:height="512dp"
+			android:viewportWidth="108"
+			android:viewportHeight="108">
+			<group
+				android:name="mark"
+				android:scaleX="0.5256"
+				android:scaleY="0.5256"
+				android:translateX="27.72"
+				android:translateY="27.72">
+				<group
+					android:name="dial"
+					android:pivotX="50"
+					android:pivotY="50"
+					android:rotation="42">
+					<path
+						android:fillColor="@color/splash_mark"
+						android:pathData="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" />
+					<path
+						android:fillColor="@color/splash_needle"
+						android:pathData="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" />
+				</group>
 			</group>
-			<group android:name="dot_bottom" android:pivotX="45.52" android:pivotY="70.29" android:scaleX="1" android:scaleY="1">
-				<path android:fillColor="?android:colorForeground" android:pathData="M38.85,70.29 a6.67,6.67 0 1,0 13.34,0 a6.67,6.67 0 1,0 -13.34,0 Z" />
-			</group>
-			<group android:name="time_group" />
 		</vector>
 	</aapt:attr>
-	<target android:name="dot_top">
+	<target android:name="dial">
 		<aapt:attr name="android:animation">
-			<set android:ordering="together">
-				<objectAnimator android:duration="167" android:propertyName="scaleX" android:startOffset="0" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.3,0 0.4,1.25 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-				<objectAnimator android:duration="167" android:propertyName="scaleY" android:startOffset="0" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.3,0 0.4,1.25 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-			</set>
-		</aapt:attr>
-	</target>
-	<target android:name="stroke">
-		<aapt:attr name="android:animation">
-			<set android:ordering="together">
-				<objectAnimator android:duration="333" android:propertyName="trimPathEnd" android:startOffset="100" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.333,0 0.667,1 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-			</set>
-		</aapt:attr>
-	</target>
-	<target android:name="dot_bottom">
-		<aapt:attr name="android:animation">
-			<set android:ordering="together">
-				<objectAnimator android:duration="167" android:propertyName="scaleX" android:startOffset="400" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.3,0 0.4,1.25 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-				<objectAnimator android:duration="167" android:propertyName="scaleY" android:startOffset="400" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.3,0 0.4,1.25 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-			</set>
-		</aapt:attr>
-	</target>
-	<target android:name="time_group">
-		<aapt:attr name="android:animation">
-			<set android:ordering="together">
-				<objectAnimator android:duration="567" android:propertyName="translateX" android:startOffset="0" android:valueFrom="0" android:valueTo="1" android:valueType="floatType">
-					<aapt:attr name="android:interpolator">
-						<pathInterpolator android:pathData="M 0.0,0.0 c0.333,0 0.667,1 1.0,1.0" />
-					</aapt:attr>
-				</objectAnimator>
-			</set>
+			<objectAnimator
+				android:propertyName="rotation"
+				android:startOffset="0"
+				android:duration="560"
+				android:valueFrom="-24"
+				android:valueTo="42"
+				android:valueType="floatType">
+				<aapt:attr name="android:interpolator">
+					<pathInterpolator android:pathData="M 0.0,0.0 C 0.05,0.7 0.1,1.0 1.0,1.0" />
+				</aapt:attr>
+			</objectAnimator>
 		</aapt:attr>
 	</target>
 </animated-vector>

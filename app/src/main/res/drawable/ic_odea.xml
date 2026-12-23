@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Odea notification small icon.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="24dp"
+	android:height="24dp"
+	android:viewportWidth="100"
+	android:viewportHeight="100">
+	<group
+		android:name="mark"
+		android:scaleX="0.73"
+		android:scaleY="0.73"
+		android:translateX="13.5"
+		android:translateY="13.5">
+		<group
+			android:name="dial"
+			android:pivotX="50"
+			android:pivotY="50"
+			android:rotation="42">
+			<path
+				android:fillColor="#FFFFFFFF"
+				android:pathData="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" />
+			<path
+				android:fillColor="#FFFFFFFF"
+				android:pathData="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" />
+		</group>
+	</group>
+</vector>

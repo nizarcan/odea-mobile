@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   --><resources>
-    <string name="app_name" translatable="false">Skald</string>
+    <string name="app_name" translatable="false">Odea</string>
     <string name="title_library">Библиотека</string>
     <string name="title_playlists">Плейлисты</string>
     <string name="title_settings">Настройки</string>
@@ -93,7 +93,7 @@
     <string name="notice_copied">Скопировано в буфер обмена.</string>
     <string name="notice_expiry">Истекает через %1$s</string>
     <string name="notice_loading_lyrics">Получение текста…\nЭто займет время.</string>
-    <string name="info_app_version">Skald %1$s</string>
+    <string name="info_app_version">Odea %1$s</string>
     <string name="info_action_is_permanent">Это не может быть отменено</string>
     <string name="info_error">Что-то пошло не так.</string>
     <string name="info_error_show">Показать детали</string>
@@ -344,7 +344,7 @@
     <string name="subtitle_download_quality">Настроить качество скачиваемой музыки</string>
     <string name="subtitle_dynamic_theming">Динамическое оформление страниц альбомов и исполнителей на основе обложек</string>
     <string name="subtitle_app_icon_designer">Дизайнер: %1$s</string>
-    <string name="subtitle_local_network_denied">Вам необходимо предоставить Skald доступ к вашей локальной сети, чтобы ваш сервер был доступен.</string>
+    <string name="subtitle_local_network_denied">Вам необходимо предоставить Odea доступ к вашей локальной сети, чтобы ваш сервер был доступен.</string>
     <string name="option_artist_image_shape">Форма изображения исполнителя</string>
     <string name="option_choose_app_icon">Иконка приложения</string>
     <string name="option_stream_custom_quality">Пользовательское качество</string>
@@ -366,7 +366,7 @@
     <string name="info_repeat_off">Повтор отключен</string>
     <string name="info_repeat_one">Повторить один</string>
     <string name="info_repeat_all">Повторить все</string>
-    <string name="info_app_icon">При смене иконки Skald закроется, так как этого требует Android. Некоторые иконки на главном экране могут выглядеть одинаково, если лаунчер динамически меняет их в соответствии с темой.</string>
+    <string name="info_app_icon">При смене иконки Odea закроется, так как этого требует Android. Некоторые иконки на главном экране могут выглядеть одинаково, если лаунчер динамически меняет их в соответствии с темой.</string>
     <string name="option_palette_specification">Спецификация палитры</string>
     <string name="option_palette_style">Стиль палитры</string>
     <string name="notice_local_network_denied">В разрешении отказано</string>
@@ -416,7 +416,7 @@
     <string name="info_lyric_provider_disclaimer">Включении LRCLIB и/или LyricsPlus приведёт к отправке запросов на внешние и не связанные с приложением веб-сервисы.</string>
     <string name="title_discord_server">Сервер Discord</string>
     <string name="title_lyric_providers">Источники текстов песен</string>
-    <string name="title_link_confirmation">Покидаете Skald</string>
+    <string name="title_link_confirmation">Покидаете Odea</string>
     <string name="action_scroll_down">Прокрутить вниз</string>
     <string name="title_audio_effects">Аудиоэффекты</string>
     <string name="subtitle_audio_effects">Настроить звучание музыки</string>
@@ -440,7 +440,7 @@
     <string name="title_top_songs">Популярные треки</string>
     <string name="title_top_artists">Популярные исполнители</string>
     <string name="title_top_albums">Популярные альбомы</string>
-    <string name="subtitle_notifications_denied">Чтобы получать уведомления о скачивании и синхронизации, необходимо предоставить Skald разрешения на уведомления.</string>
+    <string name="subtitle_notifications_denied">Чтобы получать уведомления о скачивании и синхронизации, необходимо предоставить Odea разрешения на уведомления.</string>
     <string name="option_enable_ratings">Включить оценки</string>
     <string name="subtitle_enable_ratings">Включить 5-звездочные оценки для музыки</string>
     <string name="option_account_instance">URL-адрес экземпляра</string>
@@ -555,7 +555,7 @@
     <string name="title_build_info">Информация о сборке</string>
     <string name="title_download_management">Управление скачанным</string>
     <string name="title_appears_on">Появляется в</string>
-    <string name="title_welcome">Добро пожаловать в Skald</string>
+    <string name="title_welcome">Добро пожаловать в Odea</string>
     <string name="subtitle_welcome">Выберите тип сервера</string>
     <string name="subtitle_clear_pending_sync_actions">Очистить очередь офлайн-действий, таких как история прослушивания</string>
     <string name="subtitle_prevent_clipping">Уменьшить усиление, если оно приводит к превышению максимальной громкости</string>
@@ -597,6 +597,6 @@
     <string name="info_server_info">Информация о сервере</string>
     <string name="info_supported_server_extensions">Поддерживаемые расширения сервера</string>
     <string name="info_server_version">Версия сервера</string>
-    <string name="info_sync_actions">Некоторые действия, выполняемые в Skald, когда сервер недоступен, ставятся в очередь, чтобы их можно было выполнить повторно, когда сервер снова станет доступен.</string>
-    <string name="info_library_syncing">Skald хранит локальную базу данных метаданных вашей библиотеки. Это позволяет вам получать доступ к библиотеке, даже когда ваш сервер недоступен. Skald периодически обновляет эту базу данных, но вы также можете синхронизировать ее вручную с помощью этой опции.</string>
+    <string name="info_sync_actions">Некоторые действия, выполняемые в Odea, когда сервер недоступен, ставятся в очередь, чтобы их можно было выполнить повторно, когда сервер снова станет доступен.</string>
+    <string name="info_library_syncing">Odea хранит локальную базу данных метаданных вашей библиотеки. Это позволяет вам получать доступ к библиотеке, даже когда ваш сервер недоступен. Odea периодически обновляет эту базу данных, но вы также можете синхронизировать ее вручную с помощью этой опции.</string>
 </resources>

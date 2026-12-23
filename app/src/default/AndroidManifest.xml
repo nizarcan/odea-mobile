@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 Nizar Can
   ~ SPDX-License-Identifier: GPL-3.0-only
   -->
@@ -11,7 +11,7 @@
 
 	<application>
 		<receiver
-			android:name="ncan.skald.domain.update.AppUpdateReceiver"
+			android:name="io.github.nizarcan.odea.domain.update.AppUpdateReceiver"
 			android:exported="false">
 			<intent-filter>
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

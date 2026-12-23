@@ -1,11 +1,11 @@
-<p>Skald is a modern Audiobookshelf client for Android, styled with the Material 3 Expressive design language.</p>
+<p>Odea is a modern Audiobookshelf client for Android, styled with the Material 3 Expressive design language.</p>
 
-<p><i>Skald is in early development and is being adapted from a music player into an audiobook client.</i></p>
+<p>Odea installs as a separate app. Sign in to your server again to access your library.</p>
 
 <h2>Links</h2>
 <ul>
-	<li><a href="https://github.com/nizarcan/skald">Source code</a></li>
-	<li><a href="https://github.com/nizarcan/skald/issues">Issue tracker</a></li>
+	<li><a href="https://github.com/nizarcan/odea-mobile">Source code</a></li>
+	<li><a href="https://github.com/nizarcan/odea-mobile/issues">Issue tracker</a></li>
 </ul>
 
-<p>Skald is a fork of <a href="https://codeberg.org/paige/Navic">Navic</a> by paige and contributors, licensed under GPL-3.0.</p>
+<p>Odea is a fork of <a href="https://codeberg.org/paige/Navic">Navic</a> by paige and contributors, licensed under GPL-3.0.</p>

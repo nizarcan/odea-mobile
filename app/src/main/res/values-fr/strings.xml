@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   --><resources>
-    <string name="app_name" translatable="false">Skald</string>
+    <string name="app_name" translatable="false">Odea</string>
     <string name="title_library">Bibliothèque</string>
     <string name="title_playlists">Playlists</string>
     <string name="title_settings">Paramètres</string>
@@ -110,7 +110,7 @@
     <string name="notice_copied">Copié dans le presse-papiers.</string>
     <string name="notice_expiry">Expire dans %1$s</string>
     <string name="notice_loading_lyrics">Chargement des paroles…\nCela peut prendre un moment.</string>
-    <string name="info_app_version">Skald %1$s</string>
+    <string name="info_app_version">Odea %1$s</string>
     <string name="info_action_is_permanent">Cette action est irréversible</string>
     <string name="info_error">Une erreur s\'est produite.</string>
     <string name="info_error_show">Afficher les détails</string>
@@ -357,7 +357,7 @@
     <string name="subtitle_download_quality">Ajuster la qualité des morceaux téléchargés</string>
     <string name="subtitle_dynamic_theming">Thème dynamique pour l\'affichage des albums et des artistes, en fonction de l\'illustration de couverture</string>
     <string name="subtitle_app_icon_designer">Conçu par : %1$s</string>
-    <string name="subtitle_local_network_denied">Vous devez autoriser Skald à accéder à votre réseau local pour que votre serveur soit accessible.</string>
+    <string name="subtitle_local_network_denied">Vous devez autoriser Odea à accéder à votre réseau local pour que votre serveur soit accessible.</string>
     <string name="option_sort_year">Année</string>
     <string name="option_choose_app_icon">Icône de l\'application</string>
     <string name="option_download_custom_quality">Utiliser une qualité de téléchargement personnalisée</string>
@@ -365,7 +365,7 @@
     <string name="action_open_settings">Ouvrir les paramètres</string>
     <string name="notice_local_network_denied">Permission refusée</string>
     <string name="info_download_quality">Les préréglages de meilleure qualité occupent davantage d\'espace de stockage et de données. Le transcodage peut allonger les délais de téléchargement. Sélectionnez « Sans perte » si vous rencontrez des problèmes.</string>
-    <string name="info_app_icon">Android requiert de fermer Skald afin de changer l\'icône de l\'application . Certaines icônes peuvent sembler identique sur votre écran d\'accueil si votre lanceur d\'application modifie dynamiquement la couleur des icônes.</string>
+    <string name="info_app_icon">Android requiert de fermer Odea afin de changer l\'icône de l\'application . Certaines icônes peuvent sembler identique sur votre écran d\'accueil si votre lanceur d\'application modifie dynamiquement la couleur des icônes.</string>
     <string name="option_cover_art_action">Appui sur l\'illustration de couverture</string>
     <string name="option_cover_art_action_disabled">Désactivé</string>
     <string name="option_cover_art_action_show_lyrics">Montrer les paroles</string>
@@ -381,7 +381,7 @@
     <string name="title_lyric_providers">Fournisseur de paroles</string>
     <string name="title_github">GitHub</string>
     <string name="subtitle_configure_lyric_providers">Choisir d\'où les paroles sont récupérées</string>
-    <string name="title_link_confirmation">Sortir de Skald</string>
+    <string name="title_link_confirmation">Sortir de Odea</string>
     <plurals name="count_minutes_ago">
         <item quantity="one">Il y\'a %1$d minute</item>
         <item quantity="many">Il y\'a %1$d minutes</item>
@@ -414,7 +414,7 @@
     <string name="title_top_artists">Top artistes</string>
     <string name="title_top_albums">Top albums</string>
     <string name="title_chat">Messagerie</string>
-    <string name="subtitle_notifications_denied">Vous devez accorder à Skald les autorisations nécessaires pour recevoir les notifications de téléchargement et de synchronisation.</string>
+    <string name="subtitle_notifications_denied">Vous devez accorder à Odea les autorisations nécessaires pour recevoir les notifications de téléchargement et de synchronisation.</string>
     <string name="subtitle_enable_ratings">Activer les notes 5 étoiles pour les titres</string>
     <string name="subtitle_custom_headers">Informations complémentaires jointes à chaque demande</string>
     <string name="subtitle_ignore_ssl_certificates">N\'activez cette option que si vous savez ce que vous faites. Utile si vous utilisez un proxy pour analyser les requêtes.</string>
@@ -542,7 +542,7 @@
     <string name="title_build_info">Informations sur la version</string>
     <string name="title_download_management">Gestion des téléchargements</string>
     <string name="title_appears_on">Apparaît sur</string>
-    <string name="title_welcome">Bienvenue sur Skald</string>
+    <string name="title_welcome">Bienvenue sur Odea</string>
     <string name="subtitle_welcome">Sélectionnez le type de serveur</string>
     <string name="subtitle_clear_pending_sync_actions">Effacer les actions hors ligne en attente, comme les scrobbles</string>
     <string name="subtitle_prevent_clipping">Réduire le gain lorsque celui-ci ferait dépasser le volume maximal</string>
@@ -585,6 +585,6 @@
     <string name="info_server_info">Informations sur le serveur</string>
     <string name="info_supported_server_extensions">Extensions de serveur prises en charge</string>
     <string name="info_server_version">Version du serveur</string>
-    <string name="info_sync_actions">Certaines actions que vous effectuez dans Skald quand votre serveur n\'est pas accessible sont mises en file d\'attente afin de pouvoir être exécutées dès que le serveur sera à nouveau accessible.</string>
-    <string name="info_library_syncing">Skald stocke localement une base de données contenant les métadonnées de votre bibliothèque. Cela vous permet d\'accéder à votre bibliothèque même lorsque votre serveur n\'est pas accessible. Skald met régulièrement à jour cette base de données, mais vous pouvez également la synchroniser manuellement à l\'aide de cette option.</string>
+    <string name="info_sync_actions">Certaines actions que vous effectuez dans Odea quand votre serveur n\'est pas accessible sont mises en file d\'attente afin de pouvoir être exécutées dès que le serveur sera à nouveau accessible.</string>
+    <string name="info_library_syncing">Odea stocke localement une base de données contenant les métadonnées de votre bibliothèque. Cela vous permet d\'accéder à votre bibliothèque même lorsque votre serveur n\'est pas accessible. Odea met régulièrement à jour cette base de données, mais vous pouvez également la synchroniser manuellement à l\'aide de cette option.</string>
 </resources>

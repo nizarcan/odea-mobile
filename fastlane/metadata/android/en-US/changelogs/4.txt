@@ -1,5 +1,5 @@
 Android Auto has been reworked. Music servers show Recent, Albums and Artists, and Audiobookshelf servers show Continue, Books and Authors, with playlists, radios and series as folders at the top of the Albums or Books tab. Books play from your server position and show their listening progress, lists can be jumped through alphabetically, and search and voice requests work for both.
 
-You can now switch servers from the car. Open the Accounts tab and tap a server: Skald switches to it, the phone follows, and whatever it played last starts again. Going back shows that server's library.
+You can now switch servers from the car. Open the Accounts tab and tap a server: the app switches to it, the phone follows, and whatever it played last starts again. Going back shows that server's library.
 
 Albums you play on music servers now show up under Recent, even when the server doesn't report play history.

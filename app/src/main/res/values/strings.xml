@@ -1,11 +1,11 @@
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   -->
 
 <resources>
-	<string name="app_name" translatable="false">Skald</string>
+	<string name="app_name" translatable="false">Odea</string>
 
 	<!-- Titles -->
 
@@ -94,7 +94,7 @@
 	<string name="title_github" translatable="false">GitHub</string>
 	<string name="title_website">Website</string>
 	<string name="title_links">Links</string>
-	<string name="title_link_confirmation">Leaving Skald</string>
+	<string name="title_link_confirmation">Leaving Odea</string>
 	<string name="title_audio_effects">Audio effects</string>
 	<string name="title_chat">Chat</string>
 	<string name="title_change_download_location">Move downloads?</string>
@@ -109,7 +109,7 @@
 	<string name="title_download_management">Download management</string>
 	<string name="title_integrations">Integrations</string>
 	<string name="title_appears_on">Appears on</string>
-	<string name="title_welcome">Welcome to Skald</string>
+	<string name="title_welcome">Welcome to Odea</string>
 	<string name="title_developer_list">Developers</string>
 
 	<!-- Subtitles -->
@@ -135,8 +135,8 @@
 	<string name="subtitle_download_quality">Adjust the quality of downloaded music</string>
 	<string name="subtitle_dynamic_theming">Dynamically theme the album and artist view based on the cover art</string>
 	<string name="subtitle_app_icon_designer">Designed by: %1$s</string>
-	<string name="subtitle_local_network_denied">You need to grant Skald access to your local network in order for your server to be reachable.</string>
-	<string name="subtitle_notifications_denied">You need to grant Skald notification permissions to receive download and sync notifications.</string>
+	<string name="subtitle_local_network_denied">You need to grant Odea access to your local network in order for your server to be reachable.</string>
+	<string name="subtitle_notifications_denied">You need to grant Odea notification permissions to receive download and sync notifications.</string>
 	<string name="subtitle_equalizer">Tune &amp; enhance audio</string>
 	<string name="subtitle_equalizer_disabled">Not available when audio offload is enabled</string>
 	<string name="subtitle_configure_lyric_providers">Choose where to fetch lyrics from</string>
@@ -460,7 +460,7 @@
 
 	<!-- Info -->
 
-	<string name="info_app_version" translatable="false">Skald %1$s</string>
+	<string name="info_app_version" translatable="false">Odea %1$s</string>
 	<string name="info_action_is_permanent">This action cannot be undone</string>
 	<string name="info_error">Something went wrong.</string>
 	<string name="info_error_show">Show details</string>
@@ -532,7 +532,7 @@
 	<string name="info_repeat_off">Repeat off</string>
 	<string name="info_repeat_one">Repeat one</string>
 	<string name="info_repeat_all">Repeat all</string>
-	<string name="info_app_icon">Changing the app icon will close Skald as Android requires this. Some icons may look identical on your home screen if your launcher dynamically theme the icons.</string>
+	<string name="info_app_icon">Changing the app icon will close Odea as Android requires this. Some icons may look identical on your home screen if your launcher dynamically theme the icons.</string>
 	<string name="info_equalizer_unsupported">Your device does not support this feature.</string>
 	<string name="info_equalizer_mode_not_builtin">Please adjust the external equalizer using its dedicated app.</string>
 	<string name="info_lyric_provider_disclaimer">Enabling LRCLIB and/or LyricsPlus will make requests to external and unaffiliated web services.</string>
@@ -566,8 +566,8 @@
 	<string name="info_transcoding_defaults">Leaving any of these empty will omit them and allow the server to decide.</string>
 	<string name="info_external_song">External</string>
 	<string name="info_external_song_description">This song was marked as external by your server, so you may not be able to listen to it.</string>
-	<string name="info_sync_actions">Some actions that you perform in Skald while your server isn\'t reachable get queued so that those actions can be re-performed when the server is reachable again.</string>
-	<string name="info_library_syncing">Skald stores a local database of metadata from your library. This makes it so that you can access your library even when your server isn\'t reachable. Skald periodically updates this database, but you can also manually sync it with this option.</string>
+	<string name="info_sync_actions">Some actions that you perform in Odea while your server isn\'t reachable get queued so that those actions can be re-performed when the server is reachable again.</string>
+	<string name="info_library_syncing">Odea stores a local database of metadata from your library. This makes it so that you can access your library even when your server isn\'t reachable. Odea periodically updates this database, but you can also manually sync it with this option.</string>
 
 	<string name="alt_addresses_edit_address">Edit address</string>
 	<string name="alt_addresses_dialog_hint">Insert a bare IP or hostname (specifying the port is allowed):</string>
@@ -731,29 +731,29 @@
 	<!-- app updates -->
 	<string name="title_updates">Updates</string>
 	<string name="option_auto_update">Install updates automatically</string>
-	<string name="subtitle_auto_update">Download new stable releases in the background and install them while Skald isn\'t in use</string>
-	<string name="subtitle_auto_update_needs_permission">Allow Skald to install apps to update without asking, otherwise you\'ll be prompted</string>
+	<string name="subtitle_auto_update">Download new stable releases in the background and install them while Odea isn\'t in use</string>
+	<string name="subtitle_auto_update_needs_permission">Allow Odea to install apps to update without asking, otherwise you\'ll be prompted</string>
 	<string name="subtitle_auto_update_unavailable">Not available in debug builds</string>
 	<string name="action_check_now">Check for updates now</string>
 	<string name="subtitle_check_now">Look for a newer stable release on GitHub</string>
 	<string name="info_checking_for_updates">Checking…</string>
-	<string name="notice_up_to_date">Skald is up to date</string>
+	<string name="notice_up_to_date">Odea is up to date</string>
 	<string name="notice_update_check_failed">Couldn\'t check for updates</string>
 	<string name="action_retry_update">Try again</string>
 	<string name="action_view_release">View on GitHub</string>
 	<string name="info_update_downloading">Downloading… %1$d%%</string>
 	<string name="info_update_installing">Installing…</string>
 	<string name="notice_update_ready">Update ready to install</string>
-	<string name="info_update_ready">Tap to install Skald %1$s</string>
+	<string name="info_update_ready">Tap to install Odea %1$s</string>
 	<string name="notice_update_failed">Update failed</string>
-	<string name="info_update_failed">Skald couldn\'t install the update</string>
-	<string name="notice_app_updated">Skald was updated</string>
+	<string name="info_update_failed">Odea couldn\'t install the update</string>
+	<string name="notice_app_updated">Odea was updated</string>
 	<string name="info_app_updated">You\'re now on %1$s</string>
 
 	<string name="car_recent">Recent</string>
 	<string name="car_accounts">Accounts</string>
 	<string name="car_unnamed_playlist">Unnamed playlist</string>
 	<string name="car_live_radio">Live radio</string>
-	<string name="car_sign_in">Open Skald on your phone and sign in to browse your library.</string>
+	<string name="car_sign_in">Open Odea on your phone and sign in to browse your library.</string>
 	<string name="car_load_error">Could not load your library. Check your connection and try again.</string>
 </resources>

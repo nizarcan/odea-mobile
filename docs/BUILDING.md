@@ -1,6 +1,7 @@
 ## Building from source
 
-Developer reference for how to build Skald from source
+Build Odea from source. The release application ID is `io.github.nizarcan.odea`
+and debug builds add `.debug`. The Kotlin namespace is `io.github.nizarcan.odea`.
 
 ### Prerequisites
 
@@ -15,25 +16,25 @@ something like `build-essentials` on Ubuntu, required for building FFmpeg.
 
 ### Cloning the repository
 
-Clone Skald along with its submodules.
+Clone Odea along with its submodules.
 
 ```sh
-git clone --recurse-submodules https://github.com/nizarcan/skald.git
-cd skald
+git clone --recurse-submodules https://github.com/nizarcan/odea-mobile.git
+cd odea-mobile
 # to update submodules later:
 git submodule update --remote --merge --recursive
 ```
 
 ### local.properties
 
-Create `local.properties` in *both* Skald's folder and `vendor/androidx-media`. Point it
+Create `local.properties` in *both* Odea's folder and `vendor/androidx-media`. Point it
 to the location of the Android SDK, for example:
 
 ```properties
 sdk.dir=/home/foob/Android/Sdk
 ```
 
-If you opened Skald in Android Studio, `local.properties` will likely already be in Skald's
+If you opened Odea in Android Studio, `local.properties` will likely already be in Odea's
 folder, but it will not be in `vendor/androidx-media`.
 
 ### Building
@@ -61,7 +62,7 @@ Studio (![run button](https://files.catbox.moe/gr5204.png)).
 
 ### Releasing
 
-Releases are built, signed and published by the [Release workflow](../.github/workflows/release.yml)
+`Odea.apk` and `Odea.fdroid.apk` are built, signed and published by the [Release workflow](../.github/workflows/release.yml)
 whenever a `v*` tag is pushed.
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`. The tag must match
@@ -71,7 +72,7 @@ whenever a `v*` tag is pushed.
 3. Commit as `chore(release): vX.Y.Z`, tag and push:
 
    ```sh
-   git tag -a vX.Y.Z -m "Skald vX.Y.Z"
+   git tag -a vX.Y.Z -m "Odea vX.Y.Z"
    git push origin master vX.Y.Z
    ```
 

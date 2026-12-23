@@ -133,8 +133,8 @@ ksp = { id = "com.google.devtools.ksp", version = "2.3.14" }
 androidx-room3 = { id = "androidx.room3", version.ref = "androidx-room3" }
 
 # Convention Plugins
-skald-application = { id = "skald.application" }
-skald-application-compose = { id = "skald.application.compose" }
-skald-library = { id = "skald.library" }
-skald-library-compose = { id = "skald.library.compose" }
-skald-feature = { id = "skald.feature" } # for the future
+odea-application = { id = "odea.application" }
+odea-application-compose = { id = "odea.application.compose" }
+odea-library = { id = "odea.library" }
+odea-library-compose = { id = "odea.library.compose" }
+odea-feature = { id = "odea.feature" } # for the future

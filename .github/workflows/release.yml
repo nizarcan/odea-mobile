@@ -141,8 +141,8 @@ jobs:
           ./gradlew :app:assembleDefaultRelease :app:assembleFdroidRelease \
             --stacktrace --no-daemon --no-watch-fs
           mkdir -p dist
-          cp app/build/outputs/apk/default/release/Skald.apk dist/
-          cp app/build/outputs/apk/fdroid/release/Skald.fdroid.apk dist/
+          cp app/build/outputs/apk/default/release/Odea.apk dist/
+          cp app/build/outputs/apk/fdroid/release/Odea.fdroid.apk dist/
 
       - name: Remove keystore
         if: always()
@@ -151,9 +151,14 @@ jobs:
       - name: Verify signatures
         id: verify
         run: |
-          apksigner=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)/apksigner
-          for apk in dist/Skald.apk dist/Skald.fdroid.apk; do
-            digest=$("$apksigner" verify --print-certs "$apk" \
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in dist/Odea.apk dist/Odea.fdroid.apk; do
+            package=$("$tools/aapt2" dump packagename "$apk")
+            if [ "$package" != io.github.nizarcan.odea ]; then
+              echo "Unexpected application ID in $apk: $package" >&2
+              exit 1
+            fi
+            digest=$("$tools/apksigner" verify --print-certs "$apk" \
               | grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{print $NF}')
             if [ "$digest" != "$EXPECTED_CERT_SHA256" ]; then
               echo "::error::$apk is signed with $digest, expected $EXPECTED_CERT_SHA256"
@@ -180,7 +185,7 @@ jobs:
           fi
           {
             echo
-            echo "\`Skald.fdroid.apk\` is the same app without Discord status and the update checker."
+            echo "\`Odea.fdroid.apk\` is the same app without Discord status and the update checker."
             echo
             echo "Signing certificate SHA-256: \`$FINGERPRINT\`"
           } >> notes.md
@@ -192,12 +197,12 @@ jobs:
           fi
 
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/Skald.apk dist/Skald.fdroid.apk --clobber
+            gh release upload "$TAG" dist/Odea.apk dist/Odea.fdroid.apk --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$TAG" dist/Skald.apk dist/Skald.fdroid.apk \
+            gh release create "$TAG" dist/Odea.apk dist/Odea.fdroid.apk \
               --verify-tag \
-              --title "Skald $TAG" \
+              --title "Odea $TAG" \
               --notes-file notes.md \
               "${release_type[@]}" \
               "${generate_notes[@]}"

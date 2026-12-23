@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   --><resources>
@@ -82,7 +82,7 @@
     <string name="subtitle_download_quality">Налаштуйте якість завантаженої музики</string>
     <string name="subtitle_dynamic_theming">Автоматично підбирати оформлення альбомів і виконавців за кольорами обкладинки</string>
     <string name="subtitle_app_icon_designer">Дизайн: %1$s</string>
-    <string name="subtitle_local_network_denied">Щоб підключитися до сервера, надайте Skald доступ до локальної мережі.</string>
+    <string name="subtitle_local_network_denied">Щоб підключитися до сервера, надайте Odea доступ до локальної мережі.</string>
     <string name="subtitle_configure_lyric_providers">Виберіть, звідки завантажувати тексти пісень</string>
     <string name="option_off">Вимкнено</string>
     <string name="option_now_playing_background_style">Стиль фону</string>
@@ -352,7 +352,7 @@
     <string name="notice_queue_duplicate">Ця пісня вже є в черзі. Додати її ще раз?</string>
     <string name="notice_local_network_denied">Доступ заборонено</string>
     <string name="notice_link_confirmation">Це посилання відкриє такий вебсайт:</string>
-    <string name="info_app_version">Skald %1$s</string>
+    <string name="info_app_version">Odea %1$s</string>
     <string name="info_action_is_permanent">Цю дію неможливо скасувати</string>
     <string name="info_error">Щось пішло не так.</string>
     <string name="info_error_show">Показати подробиці</string>
@@ -414,8 +414,8 @@
     <string name="info_repeat_off">Повтор вимкнено</string>
     <string name="info_repeat_one">Повтор одного треку</string>
     <string name="info_repeat_all">Повтор усіх треків</string>
-    <string name="info_app_icon">Після зміни значка Skald закриється — цього вимагає Android. Якщо ваш лаунчер автоматично змінює кольори значків відповідно до теми, деякі варіанти на головному екрані можуть виглядати однаково.</string>
-    <string name="info_lyric_provider_disclaimer">Якщо увімкнути LRCLIB та/або LyricsPlus, додаток надсилатиме запити до сторонніх вебсервісів, не пов’язаних із Skald.</string>
+    <string name="info_app_icon">Після зміни значка Odea закриється — цього вимагає Android. Якщо ваш лаунчер автоматично змінює кольори значків відповідно до теми, деякі варіанти на головному екрані можуть виглядати однаково.</string>
+    <string name="info_lyric_provider_disclaimer">Якщо увімкнути LRCLIB та/або LyricsPlus, додаток надсилатиме запити до сторонніх вебсервісів, не пов’язаних із Odea.</string>
     <string name="action_scroll_down">Прокрутити вниз</string>
     <string name="title_audio_effects">Аудіоефекти</string>
     <string name="subtitle_audio_effects">Налаштуйте звучання музики</string>
@@ -431,7 +431,7 @@
     <string name="title_top_artists">Найпопулярніші виконавці</string>
     <string name="title_top_albums">Найпопулярніші альбоми</string>
     <string name="title_chat">Чат</string>
-    <string name="subtitle_notifications_denied">Щоб отримувати сповіщення про завантаження та синхронізацію, вам потрібно надати Skald дозвіл на надсилання сповіщень.</string>
+    <string name="subtitle_notifications_denied">Щоб отримувати сповіщення про завантаження та синхронізацію, вам потрібно надати Odea дозвіл на надсилання сповіщень.</string>
     <string name="subtitle_enable_ratings">Увімкнути 5-зіркові оцінки для музики</string>
     <string name="option_hide_bottom_bar_if_idle">Приховувати під час бездіяльності</string>
     <string name="option_account_instance">URL-адреса екземпляра</string>
@@ -554,7 +554,7 @@
     <string name="title_build_info">Інформація про збірку</string>
     <string name="title_download_management">Керування завантаженнями</string>
     <string name="title_appears_on">Участь у релізах</string>
-    <string name="title_welcome">Вітаємо в Skald</string>
+    <string name="title_welcome">Вітаємо в Odea</string>
     <string name="subtitle_welcome">Виберіть тип сервера</string>
     <string name="subtitle_clear_pending_sync_actions">Очистити чергу офлайн-дій, як-от скроблів</string>
     <string name="subtitle_prevent_clipping">Знижувати підсилення, якщо піковий рівень перевищуватиме максимальну гучність</string>
@@ -596,8 +596,8 @@
     <string name="info_server_info">Інформація про сервер</string>
     <string name="info_supported_server_extensions">Підтримувані розширення сервера</string>
     <string name="info_server_version">Версія сервера</string>
-    <string name="info_sync_actions">Деякі дії, які ви виконуєте в Skald, коли сервер недоступний, додаються до черги, щоб їх можна було виконати повторно, щойно сервер знову стане доступним.</string>
-    <string name="info_library_syncing">Skald зберігає локальну базу даних метаданих вашої медіатеки. Завдяки цьому ви маєте доступ до медіатеки, навіть коли сервер недоступний. Skald періодично оновлює цю базу даних, але ви також можете синхронізувати її вручну за допомогою цього параметра.</string>
+    <string name="info_sync_actions">Деякі дії, які ви виконуєте в Odea, коли сервер недоступний, додаються до черги, щоб їх можна було виконати повторно, щойно сервер знову стане доступним.</string>
+    <string name="info_library_syncing">Odea зберігає локальну базу даних метаданих вашої медіатеки. Завдяки цьому ви маєте доступ до медіатеки, навіть коли сервер недоступний. Odea періодично оновлює цю базу даних, але ви також можете синхронізувати її вручну за допомогою цього параметра.</string>
     <string name="title_developer_list">Розробники</string>
     <string name="action_view_all_contributors">Усі учасники розробки</string>
 </resources>

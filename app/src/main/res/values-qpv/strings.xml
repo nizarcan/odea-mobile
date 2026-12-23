@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<string name="app_name" translatable="false">Skald</string>
+	<string name="app_name" translatable="false">Odea</string>
     <string name="title_library">liidban</string>
     <string name="title_starred">festajena</string>
     <string name="title_playlists">liidrjet</string>
@@ -56,7 +56,7 @@
     <string name="title_top_albums">livre na plus oba</string>
     <string name="title_lyric_providers">antadjin fu liidkaku</string>
     <string name="title_github">GitHub</string>
-    <string name="title_link_confirmation">shkekso Skald</string>
+    <string name="title_link_confirmation">shkekso Odea</string>
     <string name="title_audio_effects">kawari herazma</string>
     <string name="title_chat">hanasuna</string>
     <string name="title_change_download_location">bidra huskenating?</string>
@@ -164,8 +164,8 @@
     <string name="subtitle_offline_mode">kawari ka tiid dvaibma zol bruk tropos fu tsunagenanai. mus kini au raz auki dvaibma</string>
     <string name="subtitle_dynamic_theming">kawari setropos fu livre au liidjin grunn livreriso</string>
     <string name="subtitle_app_icon_designer">tropos mahena per: %1$s</string>
-    <string name="subtitle_local_network_denied">du mus laki Skald na bruk rjetnen fu du, na ke deki tsunaga mit server fu du.</string>
-    <string name="subtitle_notifications_denied">du mus laki Skald na se ping fu du, na sada ping fu liidhuske au liidtola.</string>
+    <string name="subtitle_local_network_denied">du mus laki Odea na bruk rjetnen fu du, na ke deki tsunaga mit server fu du.</string>
+    <string name="subtitle_notifications_denied">du mus laki Odea na se ping fu du, na sada ping fu liidhuske au liidtola.</string>
     <string name="subtitle_equalizer">herazma mahelena</string>
     <string name="subtitle_configure_lyric_providers">kawari naze kara vil sada liidkaku</string>
     <string name="subtitle_audio_effects">kawari muzik hur zamena</string>

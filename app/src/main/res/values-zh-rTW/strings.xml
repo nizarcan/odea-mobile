@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   -->
@@ -94,7 +94,7 @@
 	<string name="action_dont_show_again">不再顯示</string>
 	<string name="action_open_settings">開啟設定</string>
 	<string name="action_reset">重設</string>
-	<string name="info_app_version">Skald %1$s</string>
+	<string name="info_app_version">Odea %1$s</string>
 	<string name="info_error_show">顯示詳情</string>
 	<string name="info_unknown">未知</string>
 	<string name="info_track_name">名稱</string>

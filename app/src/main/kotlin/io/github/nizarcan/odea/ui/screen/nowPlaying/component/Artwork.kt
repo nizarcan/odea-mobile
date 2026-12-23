@@ -1,0 +1,68 @@
+/*
+ * Odea, an Audiobookshelf client for Android (fork of Navic)
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package io.github.nizarcan.odea.ui.screen.nowPlaying.component
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
+import io.github.nizarcan.odea.playback.PlayerRepository
+import io.github.nizarcan.odea.ui.component.common.CoverArt
+import io.github.nizarcan.odea.ui.core.QueueSong
+import io.github.nizarcan.odea.icons.Icons
+import io.github.nizarcan.odea.icons.filled.Note
+
+@Composable
+fun NowPlayingArtwork(
+	modifier: Modifier = Modifier,
+	onClick: (() -> Unit)?,
+	isLandscape: Boolean,
+	song: QueueSong
+) {
+	val player = koinInject<PlayerRepository>()
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+
+	val padding by animateDpAsState(
+		targetValue = if (playerState.isPaused || playerState.currentSong?.id != song.id)
+			48.dp
+		else 16.dp
+	)
+	Box(
+		modifier = modifier,
+		contentAlignment = Alignment.Center
+	) {
+		CoverArt(
+			coverArtId = song.coverArtId,
+			modifier = Modifier
+				.aspectRatio(1f)
+				.then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
+				.padding(padding),
+			shadowElevation = 8.dp,
+			onClick = onClick
+		)
+		if (song.coverArtId == null) {
+			Icon(
+				imageVector = Icons.Filled.Note,
+				contentDescription = null,
+				tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f),
+				modifier = Modifier.size(96.dp)
+			)
+		}
+	}
+}

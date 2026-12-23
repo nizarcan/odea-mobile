@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Skald, an Audiobookshelf client for Android (fork of Navic)
+  ~ Odea, an Audiobookshelf client for Android (fork of Navic)
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
   -->
 
 <resources>
-	<string name="app_name" translatable="false">Skald</string>
+	<string name="app_name" translatable="false">Odea</string>
 	<string name="title_library">Bibliothek</string>
 	<string name="title_playlists">Playlists</string>
 	<string name="title_settings">Einstellungen</string>
@@ -109,7 +109,7 @@
 	<string name="notice_copied">In die Zwischenablage kopiert.</string>
 	<string name="notice_expiry">Läuft in %1$s ab.</string>
 	<string name="notice_loading_lyrics">Songtext wird geladen…\nDies kann eine Weile dauern.</string>
-	<string name="info_app_version">Skald %1$s</string>
+	<string name="info_app_version">Odea %1$s</string>
 	<string name="info_action_is_permanent">Dies kann nicht rückgängig gemacht werden!</string>
 	<string name="info_error">Etwas ist schiefgelaufen.</string>
 	<string name="info_error_show">Details anzeigen</string>

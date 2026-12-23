@@ -1,4 +1,4 @@
-Skald is faster, lighter on battery, and smaller to download.
+The app is faster, lighter on battery, and smaller to download.
 
 Playback no longer triggers full-screen redraws every tick, stops polling in the background when paused, and loads queues and cover art without blocking the UI. Library browsing, search, statistics, downloads, and Audiobookshelf sync are noticeably faster with fewer database and network stalls.
 

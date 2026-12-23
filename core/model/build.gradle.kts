@@ -1,17 +1,17 @@
 /*
- * Skald, an Audiobookshelf client for Android (fork of Navic)
+ * Odea, an Audiobookshelf client for Android (fork of Navic)
  * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 plugins {
-	alias(libs.plugins.skald.library)
-	alias(libs.plugins.skald.library.compose)
+	alias(libs.plugins.odea.library)
+	alias(libs.plugins.odea.library.compose)
 	alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-	namespace = "ncan.skald.core.model"
+	namespace = "io.github.nizarcan.odea.core.model"
 }
 
 dependencies {

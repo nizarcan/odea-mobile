@@ -1,0 +1,32 @@
+/*
+ * Odea, an Audiobookshelf client for Android (fork of Navic)
+ * Copyright (c) 2026 paige
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package io.github.nizarcan.odea.ui.component.snackbar
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+@Composable
+fun OdeaSnackBar(
+	snackBarData: SnackbarData,
+	modifier: Modifier = Modifier
+) {
+	Snackbar(
+		modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars),
+		snackbarData = snackBarData,
+		shape = MaterialTheme.shapes.large,
+		containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+		contentColor = MaterialTheme.colorScheme.onSurface,
+		actionColor = MaterialTheme.colorScheme.primary,
+		actionContentColor = MaterialTheme.colorScheme.primary
+	)
+}
