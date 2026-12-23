@@ -69,7 +69,10 @@ class SyncCoordinatorTest {
 		val coordinator = environment.syncCoordinator
 		val genres = GenreRepository(database.genreDao(), environment.dbRepository, coordinator)
 		val playlists = PlaylistRepository(
-			database.playlistDao(), environment.dbRepository, coordinator
+			database.playlistDao(),
+			environment.dbRepository,
+			coordinator,
+			environment.playlistVisibility
 		)
 		gateAlbums()
 

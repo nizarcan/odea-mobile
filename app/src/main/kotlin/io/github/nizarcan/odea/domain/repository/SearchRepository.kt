@@ -16,6 +16,7 @@ import io.github.nizarcan.odea.database.dao.SongDao
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.mapper.toEntity
 import io.github.nizarcan.odea.domain.manager.session.connectivity.ReachabilityFlow
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.util.Logger
 
@@ -25,6 +26,7 @@ class SearchRepository(
 	private val songDao: SongDao,
 	private val playlistDao: PlaylistDao,
 	private val sessionManager: SessionManager,
+	private val playlistVisibility: PlaylistVisibility,
 	reachability: ReachabilityFlow
 ) {
 	val isReachable = reachability.isReachable
@@ -72,7 +74,7 @@ class SearchRepository(
 							.sortedBy { songOrder[it.id] }
 					}
 					val playlistsDeferred = async {
-						playlistDao.searchPlaylistEntities(query, SEARCH_LIMIT)
+						playlistDao.searchPlaylistEntities(query, SEARCH_LIMIT, playlistVisibility.owner)
 							.map { it.toDomainModel() }
 					}
 
@@ -107,7 +109,8 @@ class SearchRepository(
 			songDao.searchSongsList(query, SEARCH_LIMIT).map { it.toDomainModel() }
 		}
 		val playlistsDeferred = async {
-			playlistDao.searchPlaylistEntities(query, SEARCH_LIMIT).map { it.toDomainModel() }
+			playlistDao.searchPlaylistEntities(query, SEARCH_LIMIT, playlistVisibility.owner)
+				.map { it.toDomainModel() }
 		}
 
 		albumsDeferred.await() +

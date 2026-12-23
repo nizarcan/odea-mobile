@@ -93,6 +93,7 @@ val viewModelModule = module {
 			songIds = songIds,
 			playlistToExclude = playlistToExclude,
 			sessionManager = get(),
+			playlistVisibility = get(),
 			snackBarManager = get()
 		)
 	}

@@ -142,6 +142,7 @@
 	<string name="subtitle_configure_lyric_providers">Choose where to fetch lyrics from</string>
 	<string name="subtitle_audio_effects">Adjust how the music sounds</string>
 	<string name="subtitle_enable_ratings">Enable 5-star ratings for music</string>
+	<string name="subtitle_own_playlists_only">Hide playlists that belong to other users. As an admin you can see everyone\'s.</string>
 	<string name="subtitle_custom_headers">Additional information attached to each request</string>
 	<string name="subtitle_ignore_ssl_certificates">Only enable this if you know what you\'re doing. Useful if you\'re using a proxy for inspecting requests.</string>
 	<string name="subtitle_enable_discord_integration">Show off on Discord what music you\'re currently listening to</string>
@@ -289,6 +290,7 @@
 	<string name="option_list_view_mode_grid">Grid</string>
 	<string name="option_list_view_mode_list">List</string>
 	<string name="option_enable_ratings">Enable ratings</string>
+	<string name="option_own_playlists_only">Show only my playlists</string>
 	<string name="option_enable_predictive_back_animations">Enable predictive back animations</string>
 	<string name="option_alternate_addresses">Alternate addresses</string>
 	<string name="option_float_output">Float output precision</string>

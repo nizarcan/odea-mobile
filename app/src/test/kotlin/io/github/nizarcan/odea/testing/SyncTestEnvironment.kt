@@ -17,6 +17,7 @@ import io.github.nizarcan.odea.domain.accounts.Account
 import io.github.nizarcan.odea.domain.accounts.AccountSession
 import io.github.nizarcan.odea.domain.accounts.AccountStore
 import io.github.nizarcan.odea.domain.accounts.SettingsAccountKeyValueStore
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.SessionState
 import io.github.nizarcan.odea.domain.repository.DbRepository
@@ -47,6 +48,7 @@ class SyncTestEnvironment(
 	val database: CacheDatabase
 	val sessionManager: SessionManager
 	val accountPreferences: AccountPreferences
+	val playlistVisibility: PlaylistVisibility
 	val dbRepository: DbRepository
 	val syncCoordinator: SyncCoordinator
 
@@ -119,6 +121,8 @@ class SyncTestEnvironment(
 			serverFactory = factory,
 			accountSession = accountSession
 		)
+
+		playlistVisibility = PlaylistVisibility(sessionManager, accountPreferences)
 
 		awaitInitialLogin()
 		server.resetRequests()

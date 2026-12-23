@@ -17,6 +17,7 @@ import io.github.nizarcan.odea.database.dao.PlaylistDao
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.paging.createPagedFlow
 import io.github.nizarcan.odea.database.query.toSqlQuery
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.model.DomainFilter
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.domain.model.DomainPlaylistListType
@@ -25,20 +26,30 @@ import io.github.nizarcan.odea.domain.sync.SyncCoordinator
 class PlaylistRepository(
 	private val playlistDao: PlaylistDao,
 	private val dbRepository: DbRepository,
-	private val syncCoordinator: SyncCoordinator
+	private val syncCoordinator: SyncCoordinator,
+	private val playlistVisibility: PlaylistVisibility
 ) {
 	private suspend fun getLocalData(
 		listType: DomainPlaylistListType,
 		reversed: Boolean,
 		filters: Set<DomainFilter> = emptySet()
-	): Flow<PagingData<DomainPlaylist>> = createPagedFlow(
-		isRandom = (listType == DomainPlaylistListType.Random),
-		getRandomIds = { playlistDao.getPlaylistIdsByQuery(listType.toSqlQuery(filters = filters, idsOnly = true)) },
-		getEntityId = { it.playlist.playlistId },
-		fetchByIds = playlistDao::getPlaylistsByIds,
-		getStandardQuery = { playlistDao.getPlaylistsByQuery(listType.toSqlQuery(reversed, filters)) },
-		toDomain = { it.toDomainModel() }
-	)
+	): Flow<PagingData<DomainPlaylist>> {
+		val owner = playlistVisibility.owner
+		return createPagedFlow(
+			isRandom = (listType == DomainPlaylistListType.Random),
+			getRandomIds = {
+				playlistDao.getPlaylistIdsByQuery(
+					listType.toSqlQuery(filters = filters, idsOnly = true, owner = owner)
+				)
+			},
+			getEntityId = { it.playlist.playlistId },
+			fetchByIds = playlistDao::getPlaylistsByIds,
+			getStandardQuery = {
+				playlistDao.getPlaylistsByQuery(listType.toSqlQuery(reversed, filters, owner = owner))
+			},
+			toDomain = { it.toDomainModel() }
+		)
+	}
 
 	private suspend fun refreshLocalData(
 		listType: DomainPlaylistListType,

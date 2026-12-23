@@ -9,7 +9,9 @@ package io.github.nizarcan.odea.ui.screen.playlist.viewmodel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import io.github.nizarcan.odea.R
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
+import io.github.nizarcan.odea.domain.manager.session.isOwnedBy
 import io.github.nizarcan.odea.domain.manager.ui.SnackBarManager
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.ui.core.UiState
@@ -24,6 +26,7 @@ class PlaylistUpdateDialogViewModel(
 	private val songIds: List<String>,
 	private val playlistToExclude: String?,
 	private val sessionManager: SessionManager,
+	private val playlistVisibility: PlaylistVisibility,
 	private val snackBarManager: SnackBarManager
 ) : AsyncViewModel<PlaylistUpdateViewState>(UiState.Loading(PlaylistUpdateViewState())) {
 	private val _events = Channel<Event>()
@@ -34,9 +37,10 @@ class PlaylistUpdateDialogViewModel(
 	}
 
 	fun refreshResults() = execute {
+		val owner = playlistVisibility.owner
 		PlaylistUpdateViewState(
 			playlists = sessionManager.api.getPlaylists()
-				.filter { it.id != playlistToExclude }
+				.filter { it.id != playlistToExclude && isOwnedBy(it.owner, owner) }
 		)
 	}
 

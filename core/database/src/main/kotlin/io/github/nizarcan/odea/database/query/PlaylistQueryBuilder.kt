@@ -13,7 +13,8 @@ import io.github.nizarcan.odea.domain.model.DomainPlaylistListType
 fun DomainPlaylistListType.toSqlQuery(
 	reversed: Boolean = false,
 	filters: Set<DomainFilter> = emptySet(),
-	idsOnly: Boolean = false
+	idsOnly: Boolean = false,
+	owner: String? = null
 ): RoomRawQuery {
 	val whereClauses = mutableListOf<String>()
 	val args = mutableListOf<Any>()
@@ -27,6 +28,11 @@ fun DomainPlaylistListType.toSqlQuery(
 				"AND ref.songId NOT IN (SELECT songId FROM DownloadEntity WHERE status = 'DOWNLOADED')" +
 				")",
 		)
+	}
+
+	if (owner != null) {
+		whereClauses.add("(owner IS NULL OR owner = ? COLLATE NOCASE)")
+		args.add(owner)
 	}
 
 	val whereSql = if (whereClauses.isNotEmpty()) {

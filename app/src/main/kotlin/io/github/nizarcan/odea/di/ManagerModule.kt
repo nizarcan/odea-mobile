@@ -37,6 +37,7 @@ import io.github.nizarcan.odea.domain.manager.session.connectivity.ConnectivityM
 import io.github.nizarcan.odea.domain.manager.session.connectivity.ReachabilityFlow
 import io.github.nizarcan.odea.domain.manager.session.DownloadManager
 import io.github.nizarcan.odea.domain.manager.session.LoginManager
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.SyncManager
 import io.github.nizarcan.odea.domain.manager.ui.AppIconManager
@@ -115,6 +116,7 @@ val managerModule = module {
 		scopedOf(::LoginManager).onClose { it?.close() }
 		scopedOf(::ReachabilityFlow).onClose { it?.close() }
 		scopedOf(::SessionManager).onClose { it?.close() }
+		scopedOf(::PlaylistVisibility)
 		scopedOf(::SleepTimerManager).onClose { it?.close() }
 		scopedOf(::StorageManager)
 		scopedOf(::StreamCacheManager)

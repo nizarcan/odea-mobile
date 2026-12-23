@@ -33,6 +33,7 @@ import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -60,6 +63,7 @@ import io.github.nizarcan.odea.domain.accounts.AccountSession
 import io.github.nizarcan.odea.domain.accounts.AccountSessions
 import io.github.nizarcan.odea.domain.accounts.AccountStore
 import io.github.nizarcan.odea.domain.accounts.ServerTypeLabel
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.SessionState
 import io.github.nizarcan.odea.domain.model.DomainAlbum
@@ -122,6 +126,7 @@ internal class CarMediaLibraryCallback(
 		val radioDao: RadioDao by lazy { koin.get() }
 		val audiobookDao: AudiobookDao by lazy { koin.get() }
 		val sessionManager: SessionManager by lazy { koin.get() }
+		val playlistVisibility: PlaylistVisibility by lazy { koin.get() }
 		val preferenceManager: PreferenceManager by lazy { koin.get() }
 		val collectionRepository: CollectionRepository by lazy { koin.get() }
 		val searchRepository: SearchRepository by lazy { koin.get() }
@@ -245,7 +250,8 @@ internal class CarMediaLibraryCallback(
 		)
 
 		CarMediaIds.PLAYLISTS -> alphabetical(
-			library.playlistDao.getPlaylistsPage(ALL, 0).map(::playlistItem)
+			library.playlistDao.getPlaylistsPage(ALL, 0, library.playlistVisibility.owner)
+				.map(::playlistItem)
 		)
 
 		CarMediaIds.RADIOS -> library.radioDao.getAllRadios().map(::radioItem)
@@ -1154,6 +1160,7 @@ internal class CarMediaLibraryCallback(
 	 * Tells subscribed browsers when the active account's library changes, and refreshes every
 	 * account dependent node after a switch. Runs until the returned job is cancelled.
 	 */
+	@OptIn(ExperimentalCoroutinesApi::class)
 	fun observe(session: MediaLibrarySession): Job = scope.launch {
 		var previous: AccountSession? = null
 		accountSessions.current.collectLatest { account ->
@@ -1169,8 +1176,11 @@ internal class CarMediaLibraryCallback(
 					watch(library.albumDao.observeRecentAlbumIds()) { changed(CarMediaIds.RECENT, it.size) }
 					watch(library.albumDao.observeAlbumCount()) { changed(CarMediaIds.ALBUMS) }
 					watch(library.artistDao.observeArtistCount()) { changed(CarMediaIds.ARTISTS, it) }
-					watch(library.playlistDao.observePlaylistCount()) {
-						session.notifyChildrenChanged(CarMediaIds.PLAYLISTS, it, null)
+					val ownerAndCount = library.playlistVisibility.ownerChanges.flatMapLatest { owner ->
+						library.playlistDao.observePlaylistCount(owner).map { owner to it }
+					}
+					watch(ownerAndCount) { (_, count) ->
+						session.notifyChildrenChanged(CarMediaIds.PLAYLISTS, count, null)
 					}
 					watch(library.radioDao.observeRadioCount()) {
 						session.notifyChildrenChanged(CarMediaIds.RADIOS, it, null)

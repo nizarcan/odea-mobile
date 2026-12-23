@@ -11,8 +11,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import io.github.nizarcan.odea.preferences.PreferenceManager
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.signedInTransitions
 import io.github.nizarcan.odea.domain.manager.session.SessionState
@@ -28,7 +30,8 @@ import io.github.nizarcan.odea.ui.viewmodel.SelectableViewModel
 class PlaylistListViewModel(
 	private val repository: PlaylistRepository,
 	private val sessionManager: SessionManager,
-	private val preferenceManager: PreferenceManager
+	private val preferenceManager: PreferenceManager,
+	private val playlistVisibility: PlaylistVisibility
 ) : SelectableViewModel<DomainPlaylist>() {
 
 	val selectedSorting: StateFlow<DomainPlaylistListType>
@@ -44,7 +47,10 @@ class PlaylistListViewModel(
 
 	init {
 		viewModelScope.launch {
-			sessionManager.sessionState.signedInTransitions().collect { refreshPlaylists(false) }
+			combine(
+				sessionManager.sessionState.signedInTransitions(),
+				playlistVisibility.ownerChanges
+			) { _, _ -> }.collect { refreshPlaylists(false) }
 		}
 	}
 

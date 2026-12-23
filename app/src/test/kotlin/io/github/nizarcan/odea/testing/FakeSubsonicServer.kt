@@ -40,13 +40,21 @@ class FakeSubsonicServer {
 
 	data class FakeSong(val id: String, val title: String = id)
 
-	data class FakePlaylist(val id: String, val name: String, val songIds: List<String>)
+	data class FakePlaylist(
+		val id: String,
+		val name: String,
+		val songIds: List<String>,
+		val owner: String? = USERNAME
+	)
 
 	@Volatile
 	var albums: List<FakeAlbum> = emptyList()
 
 	@Volatile
 	var playlists: List<FakePlaylist> = emptyList()
+
+	@Volatile
+	var isAdmin: Boolean = true
 
 	@Volatile
 	var serverType: String = "navidrome"
@@ -261,7 +269,7 @@ class FakeSubsonicServer {
 		put("email", "$USERNAME@example.com")
 		put("scrobblingEnabled", true)
 		putJsonArray("folder") { add(0) }
-		put("adminRole", true)
+		put("adminRole", isAdmin)
 		put("playlistRole", true)
 		put("coverArtRole", true)
 		put("shareRole", true)
@@ -670,7 +678,7 @@ class FakeSubsonicServer {
 		return buildJsonObject {
 			put("id", playlist.id)
 			put("name", playlist.name)
-			put("owner", USERNAME)
+			playlist.owner?.let { put("owner", it) }
 			put("comment", "Playlist ${playlist.id}")
 			put("coverArt", "playlist-cover-${playlist.id}")
 			put("songCount", playlist.songIds.size)

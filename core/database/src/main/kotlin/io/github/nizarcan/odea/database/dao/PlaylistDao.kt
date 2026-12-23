@@ -35,14 +35,18 @@ interface PlaylistDao {
 	@Query("SELECT * FROM PlaylistEntity WHERE playlistId IN (:ids)")
 	suspend fun getPlaylistsByIds(ids: List<String>): List<PlaylistWithSongs>
 
-	@Query("SELECT * FROM PlaylistEntity ORDER BY name COLLATE NOCASE LIMIT :limit OFFSET :offset")
-	suspend fun getPlaylistsPage(limit: Int, offset: Int): List<PlaylistEntity>
+	@Query("""
+		SELECT * FROM PlaylistEntity
+		WHERE (:owner IS NULL OR owner IS NULL OR owner = :owner COLLATE NOCASE)
+		ORDER BY name COLLATE NOCASE LIMIT :limit OFFSET :offset
+	""")
+	suspend fun getPlaylistsPage(limit: Int, offset: Int, owner: String? = null): List<PlaylistEntity>
 
 	@Query("SELECT COUNT(*) FROM PlaylistEntity")
 	suspend fun getPlaylistCount(): Int
 
-	@Query("SELECT COUNT(*) FROM PlaylistEntity")
-	fun observePlaylistCount(): Flow<Int>
+	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE (:owner IS NULL OR owner IS NULL OR owner = :owner COLLATE NOCASE)")
+	fun observePlaylistCount(owner: String? = null): Flow<Int>
 
 	@Insert(onConflict = OnConflictStrategy.REPLACE)
 	suspend fun insertPlaylist(playlist: PlaylistEntity)
@@ -84,8 +88,17 @@ interface PlaylistDao {
 	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchPlaylistsPage(query: String, limit: Int, offset: Int): List<PlaylistEntity>
 
-	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")
-	suspend fun searchPlaylistEntities(query: String, limit: Int = 50): List<PlaylistEntity>
+	@Query("""
+		SELECT * FROM PlaylistEntity
+		WHERE name LIKE '%' || :query || '%' COLLATE NOCASE
+		AND (:owner IS NULL OR owner IS NULL OR owner = :owner COLLATE NOCASE)
+		LIMIT :limit
+	""")
+	suspend fun searchPlaylistEntities(
+		query: String,
+		limit: Int = 50,
+		owner: String? = null
+	): List<PlaylistEntity>
 
 	@Transaction
 	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit")

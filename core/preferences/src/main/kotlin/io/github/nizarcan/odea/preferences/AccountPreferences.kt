@@ -26,6 +26,7 @@ public class AccountPreferences(
 	var lastFullSyncTime by preference(key = accountKey("lastFullSyncTime"), 0L)
 	var proxyUrl by preference(key = accountKey("proxyUrl"), "")
 	var dangerousSslNoopEnabled by preference(key = accountKey("dangerousSslNoopEnabled"), false)
+	var ownPlaylistsOnly by preference(key = accountKey("ownPlaylistsOnly"), true)
 	var alternateServerAddresses by jsonPreference<List<String>>(
 		key = accountKey("alternateServerAddresses"),
 		defaultValue = emptyList()

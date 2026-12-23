@@ -32,14 +32,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import io.github.nizarcan.odea.R
 import io.github.nizarcan.odea.di.LocalNavStack
 import io.github.nizarcan.odea.di.LocalSizeClass
+import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
+import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.model.settings.AnimationStyle
 import io.github.nizarcan.odea.domain.model.settings.MarqueeSpeed
+import io.github.nizarcan.odea.preferences.AccountPreferences
 import io.github.nizarcan.odea.preferences.PreferenceManager
 import io.github.nizarcan.odea.ui.component.common.SegmentedListItem
 import io.github.nizarcan.odea.ui.component.common.SegmentedListItemDefaults
@@ -60,7 +64,12 @@ import java.util.Locale
 @Composable
 fun SettingsAppearanceScreen() {
 	val preferenceManager = koinInject<PreferenceManager>()
-
+	val accountPreferences = koinInject<AccountPreferences>()
+	val sessionManager = koinInject<SessionManager>()
+	val playlistVisibility = koinInject<PlaylistVisibility>()
+	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
+	val showOwnPlaylistsOption = playlistVisibility.isConfigurable(sessionState)
+	val miscellaneousCount = if (showOwnPlaylistsOption) 7 else 6
 
 	val backStack = LocalNavStack.current
 	val sizeClass = LocalSizeClass.current
@@ -227,26 +236,26 @@ fun SettingsAppearanceScreen() {
 						supportingContent = { Text(stringResource(R.string.subtitle_dynamic_theming)) },
 						checked = preferenceManager.dynamicTheming,
 						onCheckedChange = { preferenceManager.dynamicTheming = it },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = miscellaneousCount)
 					)
 					SettingsToggleItem(
 						content = { Text(stringResource(R.string.option_alphabetical_scroll)) },
 						checked = preferenceManager.alphabeticalScroll,
 						onCheckedChange = { preferenceManager.alphabeticalScroll = it },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = miscellaneousCount)
 					)
 					SettingsToggleItem(
 						content = { Text(stringResource(R.string.option_enable_predictive_back_animations)) },
 						checked = preferenceManager.enablePredictiveBackAnimations,
 						onCheckedChange = { preferenceManager.enablePredictiveBackAnimations = it },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = miscellaneousCount)
 					)
 					SettingsToggleItem(
 						content = { Text(stringResource(R.string.option_enable_ratings)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_enable_ratings)) },
 						checked = preferenceManager.enableRatings,
 						onCheckedChange = { preferenceManager.enableRatings = it },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = miscellaneousCount)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_use_marquee_text)) },
@@ -254,7 +263,7 @@ fun SettingsAppearanceScreen() {
 						selectedChoice = preferenceManager.marqueeSpeed,
 						onChoiceSelected = { preferenceManager.marqueeSpeed = it },
 						label = { it.name },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 4, count = miscellaneousCount)
 					)
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_animation_style)) },
@@ -262,8 +271,17 @@ fun SettingsAppearanceScreen() {
 						selectedChoice = preferenceManager.animationStyle,
 						onChoiceSelected = { preferenceManager.animationStyle = it },
 						label = { it.name },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = 6)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = miscellaneousCount)
 					)
+					if (showOwnPlaylistsOption) {
+						SettingsToggleItem(
+							content = { Text(stringResource(R.string.option_own_playlists_only)) },
+							supportingContent = { Text(stringResource(R.string.subtitle_own_playlists_only)) },
+							checked = accountPreferences.ownPlaylistsOnly,
+							onCheckedChange = { accountPreferences.ownPlaylistsOnly = it },
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 6, count = miscellaneousCount)
+						)
+					}
 				}
 			}
 		}
