@@ -1,0 +1,5 @@
+Library sync is much lighter on Navidrome and other Subsonic servers. Songs are now fetched in large batches instead of album by album, so syncing a library of 281 albums takes about 11 requests instead of 567 and finishes sooner.
+
+Refreshing several lists at once now runs a single sync instead of several, and leaving a screen no longer interrupts a sync that another screen is waiting for. If the server fails partway through, nothing in your local library is removed.
+
+Song details now load the real file path from Navidrome when you open them. The playlist menu now correctly shows whether a playlist has its own cover.
