@@ -31,6 +31,7 @@ interface NetworkStatus {
 	) : NetworkStatus
 
 	data class NetworkCapsChanged(
+		val network: Network,
 		val caps: NetworkCapabilities
 	) : NetworkStatus
 
@@ -65,7 +66,7 @@ class ConnectivityManager(
 			override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
 				super.onCapabilitiesChanged(network, caps)
 				trySend(
-					NetworkStatus.NetworkCapsChanged(caps)
+					NetworkStatus.NetworkCapsChanged(network, caps)
 				)
 			}
 

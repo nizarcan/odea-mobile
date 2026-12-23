@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import io.github.nizarcan.odea.domain.accounts.AccountSession
+import io.github.nizarcan.odea.domain.manager.session.connectivity.ServerProbe
 import io.github.nizarcan.odea.domain.accounts.AccountStore
 import io.github.nizarcan.odea.domain.accounts.defaultAccountLabel
 import io.github.nizarcan.odea.domain.model.DomainUser
@@ -147,6 +148,8 @@ class SessionManager(
 
 	val metadataCache = MetadataCache(scope)
 
+	val serverProbe = ServerProbe()
+
 	val username: String
 		get() = readString("username")
 
@@ -225,7 +228,6 @@ class SessionManager(
 		if (hasInitialCredentials) {
 			scope.launch {
 				try {
-					// reuse the already constructed server so a single ABS client owns the token pair
 					login(instanceUrl, initialCredentials, existingServer = api)
 				} catch (e: InvalidCredentialsException) {
 					Logger.e(TAG, "Credentials invalid, logging out", e)
@@ -297,7 +299,11 @@ class SessionManager(
 				credentials = credentials
 			)
 
-		val serverInfo = server.serverInfo()
+		val serverInfo = if (accountId == this.accountId) {
+			serverProbe.record { server.serverInfo() }
+		} else {
+			server.serverInfo()
+		}
 		Logger.i(TAG, "Ping result: $serverInfo")
 
 		val user = server.currentUser()
@@ -401,6 +407,7 @@ class SessionManager(
 		if (accountId == this.accountId) {
 			ttlLruCache.clear()
 			metadataCache.clear()
+			serverProbe.reset()
 			api = serverFactory.create(
 				baseUrl = "",
 				credentials = ServerCredentials.Token("", "")
@@ -420,6 +427,7 @@ class SessionManager(
 
 	fun refreshClient() {
 		metadataCache.clear()
+		serverProbe.reset()
 		api = serverFactory.create(
 			baseUrl = instanceUrl,
 			credentials = storedCredentials(accountId)
@@ -427,11 +435,12 @@ class SessionManager(
 	}
 
 	/**
-	 * Restoring a session should not create a second Audiobookshelf client holding the same rotating
-	 * refresh token, so reuse the instance built at construction time when it matches.
+	 * Restoring a session continues with the server built for the same credentials at construction
+	 * time, which may already have asked what it supports. An Audiobookshelf server owns a rotating
+	 * refresh token, so it only matches while it still holds the stored pair.
 	 */
 	private fun MusicServer?.reuseIfMatching(credentials: ServerCredentials): MusicServer? {
-		val absServer = this as? AudiobookshelfMusicServer ?: return null
+		val absServer = this as? AudiobookshelfMusicServer ?: return this
 		val absCredentials = credentials as? ServerCredentials.Audiobookshelf ?: return null
 		val (accessToken, refreshToken) = absServer.currentTokens
 

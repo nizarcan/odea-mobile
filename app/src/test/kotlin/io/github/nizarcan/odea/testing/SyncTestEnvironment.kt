@@ -52,6 +52,11 @@ class SyncTestEnvironment(
 	val playlistVisibility: PlaylistVisibility
 	val dbRepository: DbRepository
 	val syncCoordinator: SyncCoordinator
+	val signInRequests: List<String>
+
+	@Volatile
+	var createdServers = 0
+		private set
 
 	private val koinApplication: KoinApplication
 	private val accountSession: AccountSession
@@ -98,7 +103,10 @@ class SyncTestEnvironment(
 		accountSession = AccountSession(accountId, scope).also { scope.declare(it) }
 
 		val serverUnderTest = musicServer ?: createMusicServer(server, navidrome)
-		val factory = MusicServerFactory { _, _ -> serverUnderTest }
+		val factory = MusicServerFactory { _, _ ->
+			createdServers++
+			serverUnderTest
+		}
 
 		database = Room.inMemoryDatabaseBuilder<CacheDatabase> {
 			Class.forName("io.github.nizarcan.odea.database.CacheDatabase_Impl")
@@ -127,6 +135,7 @@ class SyncTestEnvironment(
 		playlistVisibility = PlaylistVisibility(sessionManager, accountPreferences)
 
 		awaitInitialLogin()
+		signInRequests = server.requests.map { it.endpoint }
 		server.resetRequests()
 
 		val progressRepository = ProgressRepository(

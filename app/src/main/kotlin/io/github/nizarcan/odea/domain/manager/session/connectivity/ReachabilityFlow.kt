@@ -7,6 +7,7 @@
 package io.github.nizarcan.odea.domain.manager.session.connectivity
 
 import android.net.NetworkCapabilities
+import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.withContext
 import io.github.nizarcan.odea.preferences.PreferenceManager
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.signedInTransitions
@@ -39,17 +39,24 @@ sealed interface ConnectivityState {
 	data class ServerUnreachable(val cause: Throwable?) : ConnectivityState
 }
 
+/** [network] identifies the default network, it is null while there is none. */
+internal data class NetworkSummary(
+	val network: Any?,
+	val validated: Boolean,
+	val metered: Boolean
+) {
+	/** Whether an answer the server gave on the [previous] network says nothing about this one. */
+	fun invalidates(previous: NetworkSummary) =
+		network != previous.network || (previous.validated && !validated)
+}
+
 class ReachabilityFlow(
 	private val network: ConnectivityManager,
 	private val preferenceManager: PreferenceManager,
 	private val sessionManager: SessionManager
 ) : AutoCloseable {
 	private sealed interface Trigger {
-		data class NetworkSummary(
-			val lost: Boolean,
-			val validated: Boolean,
-			val metered: Boolean
-		) : Trigger
+		data class NetworkChanged(val summary: NetworkSummary) : Trigger
 		data object SessionReady : Trigger
 		data object OfflineModeChanged : Trigger
 	}
@@ -60,28 +67,31 @@ class ReachabilityFlow(
 		scope.cancel()
 	}
 
-	suspend fun ping(): Result<Unit> = withContext(Dispatchers.IO) {
-		runCatching {
-			check(sessionManager.instanceUrl.isNotBlank()) { "No server configured" }
-			sessionManager.api.ping()
-		}.map { }
+	@Volatile
+	private var networkChangedAt: Long? = null
+
+	private suspend fun checkServer(): Result<Unit> {
+		if (sessionManager.instanceUrl.isBlank()) {
+			return Result.failure(IllegalStateException("No server configured"))
+		}
+		return sessionManager.serverProbe.check(scope, networkChangedAt) { sessionManager.api.ping() }
 	}
 
 	private val networkTriggers: Flow<Trigger> = network.status
 		.mapNotNull { status ->
 			when (status) {
-				is NetworkStatus.NetworkLost -> Trigger.NetworkSummary(
-					lost = true,
+				is NetworkStatus.NetworkLost -> NetworkSummary(
+					network = null,
 					validated = false,
 					metered = false
 				)
-				is NetworkStatus.NetworkAvailable -> Trigger.NetworkSummary(
-					lost = false,
+				is NetworkStatus.NetworkAvailable -> NetworkSummary(
+					network = status.network,
 					validated = true,
 					metered = network.isMetered.value
 				)
-				is NetworkStatus.NetworkCapsChanged -> Trigger.NetworkSummary(
-					lost = false,
+				is NetworkStatus.NetworkCapsChanged -> NetworkSummary(
+					network = status.network,
 					validated = status.caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
 					metered = status.caps.isMetered()
 				)
@@ -89,7 +99,11 @@ class ReachabilityFlow(
 				else -> null
 			}
 		}
-		.distinctUntilChanged()
+		.distinctUntilChanged { previous, current ->
+			if (current.invalidates(previous)) networkChangedAt = SystemClock.elapsedRealtime()
+			current == previous
+		}
+		.map { Trigger.NetworkChanged(it) }
 
 	private val triggers: Flow<Trigger> = merge(
 		networkTriggers,
@@ -104,14 +118,14 @@ class ReachabilityFlow(
 			val mode = preferenceManager.offlineMode
 			val offline = mode == OfflineMode.Forced ||
 				(mode == OfflineMode.NoWiFi && network.isMetered.value) ||
-				(trigger is Trigger.NetworkSummary && trigger.lost)
+				(trigger is Trigger.NetworkChanged && trigger.summary.network == null)
 
 			if (offline) {
 				emit(ConnectivityState.Offline)
 			} else {
 				emit(ConnectivityState.Checking)
 				emit(
-					ping().fold(
+					checkServer().fold(
 						onSuccess = { ConnectivityState.Online },
 						onFailure = { ConnectivityState.ServerUnreachable(it) },
 					)
