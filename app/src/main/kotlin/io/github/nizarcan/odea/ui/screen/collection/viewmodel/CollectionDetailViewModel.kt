@@ -95,20 +95,20 @@ class CollectionDetailViewModel(
 
 	fun refreshCollection(fullRefresh: Boolean) = launch {
 		val collection = repository.getCollection(fullRefresh, collectionId)
-		val isCoverAbsent = runCatching {
-			sessionManager.playlistCovers?.isImageAbsent(playlistId = collectionId)
-		}.getOrNull() ?: false
-
 		val state = if (collection is DomainAlbum) {
 			CollectionViewState(
 				collection = collection,
-				isCoverAbsent,
 				starred = albumRepository.isAlbumStarred(collection.id),
 				rating = albumRepository.getAlbumRating(collection.id),
 				albumInfo = repository.getAlbumInfo(collectionId)
 			)
 		} else {
-			CollectionViewState(collection = collection)
+			CollectionViewState(
+				collection = collection,
+				isCoverAbsent = runCatching {
+					sessionManager.playlistCovers?.isImageAbsent(playlistId = collectionId)
+				}.getOrNull() ?: false
+			)
 		}
 		setSuccess(state)
 	}

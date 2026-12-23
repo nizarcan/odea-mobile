@@ -136,7 +136,9 @@ class SubsonicMusicServer(
 						}
 					}.forEach(::add)
 
-				if (runCatching { client.getChatMessages() }.isSuccess) {
+				// Navidrome answers every chat request with 410 Gone
+				val mayHaveChat = !response.type.equals("navidrome", ignoreCase = true)
+				if (mayHaveChat && runCatching { client.getChatMessages() }.isSuccess) {
 					add(ServerExtension.SUBSONIC_CHAT)
 				}
 			},

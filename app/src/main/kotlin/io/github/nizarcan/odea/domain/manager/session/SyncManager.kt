@@ -188,7 +188,7 @@ class SyncManager(
 
 		workManager.enqueueUniquePeriodicWork(
 			WorkNames.LIBRARY_SYNC_PERIODIC,
-			ExistingPeriodicWorkPolicy.KEEP,
+			ExistingPeriodicWorkPolicy.UPDATE,
 			request
 		)
 	}

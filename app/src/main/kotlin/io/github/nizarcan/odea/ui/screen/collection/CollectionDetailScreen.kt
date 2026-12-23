@@ -192,6 +192,7 @@ fun CollectionDetailScreen(
 						)
 					},
 					onRemoveCover = viewModel::removePlaylistCover,
+					isCoverAbsent = state.data?.isCoverAbsent ?: false,
 					onPlayNext = { if (collection != null) player.playNext(collection) },
 					onAddToQueue = { if (collection != null) player.appendQueue(collection) },
 					rating = state.data?.rating,
@@ -462,8 +463,7 @@ fun CollectionDetailScreen(
 										starred = isStarred,
 										onSetStarred = {
 											viewModel.starSelectedAlbum(!isStarred)
-										},
-										isImageAbsent = state.data?.isCoverAbsent ?: false
+										}
 									)
 								}
 							}
