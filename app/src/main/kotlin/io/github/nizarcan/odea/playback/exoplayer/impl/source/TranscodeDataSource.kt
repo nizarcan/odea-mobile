@@ -20,57 +20,69 @@ import androidx.media3.exoplayer.source.ProgressiveMediaExtractor
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
+import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
 
 /**
- * every stream the server hands us starts at some [offsetUs] and its timestamps restart near zero
- * [nextOpenOffset] decides where the next `open()` should start, and the extractor output shifts
- * every sample timestamp so the sample queue always sees one continuous absolute timeline
+ * every stream the server hands us starts at a whole second and its timestamps restart near zero
+ *
+ * [openNext] decides where the next `open()` starts, and the extractor output shifts every sample
+ * timestamp so the sample queue always sees one continuous absolute timeline
+ *
+ * [restartAt] is called on the playback thread while nothing is loading, everything else on the
+ * loading thread
  */
 @OptIn(UnstableApi::class)
-internal class TranscodeStreamState(private val durationUs: Long) {
+internal class TranscodeStreamState(internal val durationUs: Long) {
 	@Volatile
 	internal var generation: Long = 0L
+		private set
 
 	// absolute time of the first sample of the current stream
 	@Volatile
 	internal var offsetUs: Long = 0L
+		private set
 
-	// playback position as last reported by the player
+	// where playback of the current stream was meant to begin
 	@Volatile
-	internal var resumePositionUs: Long = 0L
+	internal var startUs: Long = 0L
+		private set
+
+	// absolute time of the newest sample in the queue
+	@Volatile
+	internal var queuedUntilUs: Long = 0L
+		private set
 
 	@Volatile
-	internal var nextLoadPositionUs: Long = 0L
+	private var resumedAtUs: Long = C.TIME_UNSET
 
-	private var seekPending = true
-	private var seekTargetUs = 0L
+	@Volatile
+	private var isRestart = true
 
-	@Synchronized
-	internal fun seek(positionUs: Long) {
-		val target = positionUs.coerceIn(0L, durationUs)
-		seekPending = true
-		seekTargetUs = target
-		offsetUs = target
-		resumePositionUs = target
+	internal fun restartAt(positionUs: Long) {
+		startUs = positionUs.coerceIn(0L, durationUs)
+		queuedUntilUs = startUs
+		isRestart = true
 	}
 
-	@Synchronized
-	internal fun nextOpenOffset(requestedPosition: Long): Long {
-		val wasSeek = seekPending
-		val chosen =
-			when {
-				wasSeek -> {
-					seekPending = false
-					seekTargetUs
-				}
-				requestedPosition > 0L && nextLoadPositionUs > 0L -> nextLoadPositionUs
-				// resume where playback actually is
-				else -> resumePositionUs
-			}.coerceIn(0L, durationUs)
-		offsetUs = chosen
+	/** Returns the second to request. A load that broke off continues where the queue ends. */
+	internal fun openNext(): Long {
+		resumedAtUs = if (isRestart) C.TIME_UNSET else queuedUntilUs
+		isRestart = false
+		val seconds = queuedUntilUs / C.MICROS_PER_SECOND
+		offsetUs = seconds * C.MICROS_PER_SECOND
 		generation++
-		return chosen
+		return seconds
+	}
+
+	/**
+	 * Returns whether the sample is needed. Streams start up to a second early, and a resumed one
+	 * with audio that is queued already.
+	 */
+	internal fun onSample(timeUs: Long): Boolean {
+		if (timeUs < startUs || (resumedAtUs != C.TIME_UNSET && timeUs <= resumedAtUs)) return false
+		queuedUntilUs = maxOf(queuedUntilUs, timeUs)
+		return true
 	}
 }
 
@@ -106,8 +118,7 @@ private class TranscodeDataSource(
 	private var opened = false
 
 	override fun open(dataSpec: DataSpec): Long {
-		val offsetUs = state.nextOpenOffset(dataSpec.position)
-		val seconds = (offsetUs / 1_000_000L).toInt()
+		val seconds = state.openNext()
 		val uri =
 			dataSpec.uri
 				.buildUpon()
@@ -165,6 +176,8 @@ internal class OffsettingProgressiveMediaExtractor(
 	private val state: TranscodeStreamState
 ) : ProgressiveMediaExtractor {
 	private var wrappedOutput: OffsettingExtractorOutput? = null
+	private var isInitialized = false
+	private var streamPosition = 0L
 
 	override fun init(
 		dataReader: DataReader,
@@ -175,16 +188,24 @@ internal class OffsettingProgressiveMediaExtractor(
 		output: ExtractorOutput
 	) {
 		val wrapped = wrappedOutput ?: OffsettingExtractorOutput(output, state).also { wrappedOutput = it }
-		delegate.init(dataReader, uri, responseHeaders, position, length, wrapped)
+		streamPosition = position
+		delegate.init(dataReader, uri, responseHeaders, /* position= */ 0L, length, wrapped)
+		// a load that broke off continues with a new stream, not with the rest of the old one
+		if (isInitialized) delegate.seek(/* position= */ 0L, state.offsetUs)
+		isInitialized = true
 	}
 
 	override fun release() = delegate.release()
 
 	override fun disableSeekingOnMp3Streams() = delegate.disableSeekingOnMp3Streams()
 
-	override fun getCurrentInputPosition(): Long = delegate.currentInputPosition
+	override fun getCurrentInputPosition(): Long {
+		val position = delegate.currentInputPosition
+		return if (position == C.INDEX_UNSET.toLong()) position else streamPosition + position
+	}
 
-	override fun seek(position: Long, seekTimeUs: Long) = delegate.seek(position, seekTimeUs)
+	override fun seek(position: Long, seekTimeUs: Long) =
+		delegate.seek(/* position= */ 0L, seekTimeUs)
 
 	override fun read(positionHolder: PositionHolder): Int = delegate.read(positionHolder)
 }
@@ -195,14 +216,31 @@ private class OffsettingExtractorOutput(
 	private val state: TranscodeStreamState
 ) : ExtractorOutput {
 	private val trackOutputs = HashMap<Int, OffsettingTrackOutput>()
+	private val seekMap = RestartingSeekMap(state)
 
 	override fun track(id: Int, type: Int): TrackOutput =
 		trackOutputs.getOrPut(id) { OffsettingTrackOutput(delegate.track(id, type), state) }
 
 	override fun endTracks() = delegate.endTracks()
 
-	override fun seekMap(seekMap: SeekMap) {
-		delegate.seekMap(SeekMap.Unseekable(C.TIME_UNSET))
+	override fun seekMap(seekMap: SeekMap) = delegate.seekMap(this.seekMap)
+}
+
+/**
+ * makes `ProgressiveMediaPeriod` seek inside its buffer where it can
+ *
+ * it only asks for seek points when it has to start a new load, which is how the next `open()`
+ * learns that it is a seek and where it goes
+ */
+@OptIn(UnstableApi::class)
+private class RestartingSeekMap(private val state: TranscodeStreamState) : SeekMap {
+	override fun isSeekable(): Boolean = true
+
+	override fun getDurationUs(): Long = state.durationUs
+
+	override fun getSeekPoints(timeUs: Long): SeekMap.SeekPoints {
+		state.restartAt(timeUs)
+		return SeekMap.SeekPoints(SeekPoint(timeUs, /* position= */ 0L))
 	}
 }
 
@@ -234,7 +272,12 @@ private class OffsettingTrackOutput(
 		size: Int,
 		offset: Int,
 		cryptoData: TrackOutput.CryptoData?
-	) = delegate.sampleMetadata(mapTimestamp(timeUs), flags, size, offset, cryptoData)
+	) {
+		val absoluteTimeUs = mapTimestamp(timeUs)
+		if (state.onSample(absoluteTimeUs)) {
+			delegate.sampleMetadata(absoluteTimeUs, flags, size, offset, cryptoData)
+		}
+	}
 
 	private fun mapTimestamp(timeUs: Long): Long {
 		if (timeUs == C.TIME_UNSET) {

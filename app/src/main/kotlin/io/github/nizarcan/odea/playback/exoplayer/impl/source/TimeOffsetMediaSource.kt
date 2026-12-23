@@ -35,7 +35,7 @@ import androidx.media3.extractor.ExtractorsFactory
  * a single-period source that presents a Subsonic transcoded stream as a normal seekable item
  *
  * this source reports a synthetic timeline with the duration from [MediaItem.mediaMetadata],
- * and turns every seek into a new `timeOffset` request for the server
+ * and turns every seek outside of the buffer into a new `timeOffset` request for the server
  */
 @OptIn(UnstableApi::class)
 internal class TimeOffsetMediaSource(
@@ -99,12 +99,6 @@ private class TimeOffsetMediaPeriod(
 		object : MediaPeriod.Callback {
 			override fun onPrepared(mediaPeriod: MediaPeriod) {
 				if (!prepared) {
-					val pendingSeek = pendingSeekUs
-					pendingSeekUs = C.TIME_UNSET
-					if (pendingSeek != C.TIME_UNSET) {
-						state.seek(pendingSeek)
-						childPeriod?.seekToUs(0L)
-					}
 					prepared = true
 					callback?.onPrepared(this@TimeOffsetMediaPeriod)
 				}
@@ -119,11 +113,11 @@ private class TimeOffsetMediaPeriod(
 	private var childSource: MediaSource? = null
 	private var childPeriod: MediaPeriod? = null
 	private var prepared = false
-	private var pendingSeekUs = C.TIME_UNSET
+	private var hasSelectedTracks = false
 
 	override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) {
 		this.callback = callback
-		state.seek(positionUs)
+		state.restartAt(positionUs)
 		prepareChild()
 	}
 
@@ -142,15 +136,20 @@ private class TimeOffsetMediaPeriod(
 		streams: Array<SampleStream?>,
 		streamResetFlags: BooleanArray,
 		positionUs: Long
-	): Long =
-		checkNotNull(childPeriod)
+	): Long {
+		// the first stream was requested for this position, the child must not seek there again
+		val isAtStart = !hasSelectedTracks && positionUs == state.startUs
+		hasSelectedTracks = true
+		val selectedPositionUs = checkNotNull(childPeriod)
 			.selectTracks(
 				selections,
 				mayRetainStreamFlags,
 				streams,
 				streamResetFlags,
-				positionUs
+				if (isAtStart) 0L else positionUs
 			)
+		return if (isAtStart) positionUs else selectedPositionUs
+	}
 
 	override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) {
 		if (prepared) {
@@ -159,14 +158,17 @@ private class TimeOffsetMediaPeriod(
 	}
 
 	override fun reevaluateBuffer(positionUs: Long) {
-		updateResumePosition(positionUs)
 		childPeriod?.reevaluateBuffer(positionUs)
 	}
 
 	override fun readDiscontinuity(): Long {
 		val childDiscontinuity = childPeriod?.readDiscontinuity() ?: C.TIME_UNSET
 
-		return if (childDiscontinuity != C.TIME_UNSET) state.offsetUs else C.TIME_UNSET
+		return if (childDiscontinuity != C.TIME_UNSET) {
+			maxOf(childDiscontinuity, state.startUs)
+		} else {
+			C.TIME_UNSET
+		}
 	}
 
 	override fun getAdjustedSeekPositionUs(positionUs: Long, seekParameters: SeekParameters): Long =
@@ -174,13 +176,14 @@ private class TimeOffsetMediaPeriod(
 
 	override fun seekToUs(positionUs: Long): Long {
 		val target = positionUs.coerceIn(0L, durationUs)
-		state.seek(target)
-		if (prepared) {
-			childPeriod?.seekToUs(0L)
-		} else {
-			pendingSeekUs = target
-		}
-		return target
+		val period = childPeriod ?: return target
+
+		// a stream that ended early counts as complete, so everything after it would be the end
+		val isMissing = period.bufferedPositionUs == C.TIME_END_OF_SOURCE &&
+			target > state.queuedUntilUs + C.MICROS_PER_SECOND
+		if (isMissing) period.seekToUs(BEFORE_ANY_SAMPLE_US)
+
+		return period.seekToUs(target)
 	}
 
 	override fun getBufferedPositionUs(): Long =
@@ -194,24 +197,11 @@ private class TimeOffsetMediaPeriod(
 		if (!prepared) {
 			return C.TIME_UNSET
 		}
-		val position = floorAtStreamStart(childPeriod?.getNextLoadPositionUs())
-		if (position != C.TIME_UNSET && position != C.TIME_END_OF_SOURCE) {
-			state.nextLoadPositionUs = position
-		}
-		return position
+		return floorAtStreamStart(childPeriod?.getNextLoadPositionUs())
 	}
 
-	override fun continueLoading(loadingInfo: LoadingInfo): Boolean {
-		updateResumePosition(loadingInfo.playbackPositionUs)
-		val result = childPeriod?.continueLoading(loadingInfo) ?: false
-		if (prepared) {
-			val next = childPeriod?.getNextLoadPositionUs() ?: C.TIME_UNSET
-			if (next != C.TIME_UNSET && next != C.TIME_END_OF_SOURCE) {
-				state.nextLoadPositionUs = next
-			}
-		}
-		return result
-	}
+	override fun continueLoading(loadingInfo: LoadingInfo): Boolean =
+		childPeriod?.continueLoading(loadingInfo) ?: false
 
 	override fun isLoading(): Boolean = childPeriod?.isLoading() ?: false
 
@@ -257,12 +247,10 @@ private class TimeOffsetMediaPeriod(
 		if (position == null || position == C.TIME_UNSET || position == C.TIME_END_OF_SOURCE) {
 			return position ?: C.TIME_UNSET
 		}
-		return maxOf(position, state.offsetUs).coerceAtMost(durationUs)
+		return maxOf(position, state.startUs).coerceAtMost(durationUs)
 	}
 
-	private fun updateResumePosition(positionUs: Long) {
-		if (positionUs != C.TIME_UNSET && positionUs > state.resumePositionUs) {
-			state.resumePositionUs = positionUs
-		}
+	private companion object {
+		const val BEFORE_ANY_SAMPLE_US = -1L
 	}
 }
