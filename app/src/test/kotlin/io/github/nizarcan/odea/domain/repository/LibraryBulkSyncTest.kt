@@ -82,8 +82,26 @@ class LibraryBulkSyncTest {
 		dbRepository.syncEverything().getOrThrow()
 
 		assertMirrorsServer()
-		assertEquals(listOf(0, 500, 1000), songOffsets())
+		assertEquals(listOf(0, 500), songOffsets())
 		assertEquals(0, server.count("getAlbum"))
+	}
+
+	@Test
+	fun songsBeyondTheExpectedTotalDoNotEndTheSyncEarly() = withLibrary(
+		FakeSubsonicServer.library(albumCount = 100, songsPerAlbum = 10)
+	) {
+		val library = server.albums
+		val unlisted = FakeAlbum("unlisted", "Unlisted", songs = List(300) { FakeSong("unlisted-$it") })
+		server.intercept = { request ->
+			if (request.endpoint == "search3") server.albums = listOf(unlisted) + library
+			null
+		}
+
+		dbRepository.syncEverything().getOrThrow()
+
+		assertMirrorsServer()
+		assertEquals(listOf(0, 500, 1000), songOffsets())
+		assertEquals(1, server.count("getAlbum"))
 	}
 
 	@Test

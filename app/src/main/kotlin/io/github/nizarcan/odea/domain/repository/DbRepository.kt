@@ -236,6 +236,7 @@ class DbRepository(
 		val expectedSongs = albums.values.sumOf { it.songCount }
 		val fetchedSongIds = mutableSetOf<String>()
 		val songIdsByAlbum = mutableMapOf<String, MutableSet<String>>()
+		var storedSongs = 0
 		var offset = 0
 
 		while (true) {
@@ -268,8 +269,10 @@ class DbRepository(
 				R.string.info_syncing_albums
 			)
 
+			storedSongs += songEntities.size
 			// a short page below the expected total may just be a server with a lower page limit
-			if (page.size < SERVER_PAGE_SIZE && expectedSongs in 1..fetched) break
+			val isLastPage = page.size < SERVER_PAGE_SIZE && fetched >= expectedSongs
+			if (expectedSongs > 0 && (isLastPage || storedSongs >= expectedSongs)) break
 		}
 
 		return songIdsByAlbum.takeIf { it.isNotEmpty() }
