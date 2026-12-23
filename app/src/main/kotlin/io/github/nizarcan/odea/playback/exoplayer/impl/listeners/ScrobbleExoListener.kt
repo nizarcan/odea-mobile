@@ -1,169 +1,138 @@
 package io.github.nizarcan.odea.playback.exoplayer.impl.listeners
 
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import io.github.nizarcan.odea.database.entity.SyncActionType
+import kotlinx.coroutines.withContext
 import io.github.nizarcan.odea.preferences.PreferenceManager
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
-import io.github.nizarcan.odea.domain.manager.session.SyncManager
-import io.github.nizarcan.odea.domain.manager.session.connectivity.ReachabilityFlow
 import io.github.nizarcan.odea.domain.manager.session.supportsExtension
 import io.github.nizarcan.odea.domain.model.DomainPlaybackState
 import io.github.nizarcan.odea.domain.server.ServerExtension
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class ScrobbleExoListener(
 	private val player: Player,
-	val reachability: ReachabilityFlow,
-	val syncManager: SyncManager,
-	val sessionManager: SessionManager,
-	val preferenceManager: PreferenceManager
+	private val isReachable: StateFlow<Boolean>,
+	private val sessionManager: SessionManager,
+	private val preferenceManager: PreferenceManager,
+	private val queueScrobble: (songId: String, time: Instant) -> Unit,
+	playerDispatcher: CoroutineDispatcher = Dispatchers.Main,
+	private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+	private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime
 ) : Player.Listener {
 	private var currentMediaId: String? = null
 	private var hasScrobbledCurrent = false
-	private var hasSentNowPlaying = false
 	private var progressJob: Job? = null
 	private var accumulatedPlayTime: Long = 0
-	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val scope = CoroutineScope(SupervisorJob() + playerDispatcher)
 
-	init {
-		player.addListener(this)
-	}
+	private val reportTarget = object : PlaybackReportTarget {
+		override val acceptsReports: Boolean
+			get() = sessionManager.supportsExtension(ServerExtension.OPENSUBSONIC_PLAYBACK_REPORT)
 
-	private fun getPlaybackState(): DomainPlaybackState {
-		return when {
-			player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE -> DomainPlaybackState.STOPPED
-			player.playWhenReady -> DomainPlaybackState.PLAYING
-			else -> DomainPlaybackState.PAUSED
+		override suspend fun report(report: PlaybackReport) = withContext(ioDispatcher) {
+			sessionManager.api.reportPlayback(
+				id = report.songId,
+				positionMs = report.positionMs,
+				state = report.state,
+				playbackRate = report.playbackRate
+			)
 		}
-	}
 
-	private fun reportPlaybackState(
-		songId: String?,
-		positionMs: Long,
-		state: DomainPlaybackState,
-		playbackRate: Float = player.playbackParameters.speed
-	) {
-		if (songId == null
-			|| !reachability.isReachable.value
-			|| !sessionManager.supportsExtension(ServerExtension.OPENSUBSONIC_PLAYBACK_REPORT)
-			) return
-
-		scope.launch {
-			runCatching {
-				sessionManager.api.reportPlayback(
-					id = songId,
-					positionMs = positionMs,
-					state = state,
-					playbackRate = playbackRate
-				)
-			}
-		}
-	}
-
-	private fun submitNowPlayingScrobble(songId: String?) {
-		if (!preferenceManager.enableScrobbling || songId == null) return
-
-		if (!reachability.isReachable.value) return
-
-		scope.launch {
-			runCatching {
+		override suspend fun nowPlaying(songId: String) {
+			if (!preferenceManager.enableScrobbling) return
+			withContext(ioDispatcher) {
 				sessionManager.api.scrobble(songId, submission = false)
 			}
 		}
 	}
 
+	private val reporter = PlaybackReporter(
+		scope = scope,
+		target = reportTarget,
+		isReachable = isReachable,
+		currentPlayback = ::currentPlayback,
+		now = elapsedRealtime
+	)
+
+	init {
+		player.addListener(this)
+	}
+
+	private fun currentPlayback(): PlaybackReport? {
+		val songId = player.currentMediaItem?.mediaId
+			?.takeUnless { it.startsWith(RADIO_PREFIX) }
+			?: return null
+		return PlaybackReport(
+			songId = songId,
+			positionMs = player.currentPosition.coerceAtLeast(0L),
+			state = when {
+				player.playbackState == Player.STATE_ENDED ||
+					player.playbackState == Player.STATE_IDLE -> DomainPlaybackState.STOPPED
+				player.playWhenReady &&
+					player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE ->
+					DomainPlaybackState.PLAYING
+				else -> DomainPlaybackState.PAUSED
+			},
+			playbackRate = player.playbackParameters.speed
+		)
+	}
+
 	private fun scrobbleSubmission(songId: String?) {
 		if (!preferenceManager.enableScrobbling || songId == null) return
 
-		scope.launch {
+		scope.launch(ioDispatcher) {
 			val currentTime = Clock.System.now()
 
-			if (reachability.isReachable.value) {
+			if (isReachable.value) {
 				runCatching {
 					sessionManager.api.scrobble(songId, submission = true, time = currentTime)
 					return@launch
 				}
 			}
-			syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, currentTime)
+			queueScrobble(songId, currentTime)
 		}
 	}
 
-	fun hasTransitioned(mediaItem: MediaItem?) {
+	override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
 		currentMediaId = mediaItem?.mediaId
 		hasScrobbledCurrent = false
-		hasSentNowPlaying = false
 		accumulatedPlayTime = 0
 		progressJob?.cancel()
+		reporter.started()
 
-		val songId = mediaItem?.mediaId
-		if (songId != null) {
-			val pos = player.currentPosition.coerceAtLeast(0L)
-			val state = getPlaybackState()
-			reportPlaybackState(
-				songId = songId,
-				positionMs = pos,
-				state = state
-			)
-			submitNowPlayingScrobble(songId)
-			hasSentNowPlaying = true
-
-			if (player.isPlaying) {
-				startProgressTracker()
-			}
-		}
+		if (mediaItem != null && player.isPlaying) startProgressTracker()
 	}
 
-	override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
-		hasTransitioned(mediaItem)
-
-	private fun needsProgressTracking(): Boolean {
-		if (sessionManager.progress != null) return false
-		val reportsPlayback = sessionManager.supportsExtension(ServerExtension.OPENSUBSONIC_PLAYBACK_REPORT)
-		val needsScrobble = preferenceManager.enableScrobbling && !hasScrobbledCurrent
-		return reportsPlayback || needsScrobble
-	}
+	private fun needsProgressTracking() = sessionManager.progress == null &&
+		preferenceManager.enableScrobbling && !hasScrobbledCurrent
 
 	private fun startProgressTracker() {
 		progressJob?.cancel()
 		if (!needsProgressTracking()) return
 
-		progressJob = scope.launch(Dispatchers.Main) {
-			var lastTickTime = Clock.System.now().toEpochMilliseconds()
-			var ticksSinceReport = 0
+		progressJob = scope.launch {
+			var lastTickTime = elapsedRealtime()
 
 			while (isActive && needsProgressTracking()) {
-				val now = Clock.System.now().toEpochMilliseconds()
-				val timePassed = now - lastTickTime
+				val now = elapsedRealtime()
+				accumulatedPlayTime += now - lastTickTime
 				lastTickTime = now
 
-				accumulatedPlayTime += timePassed
-
 				checkProgress()
-
-				if (!needsProgressTracking()) break
-
-				ticksSinceReport++
-				if (ticksSinceReport >= 5) {
-					ticksSinceReport = 0
-					currentMediaId?.let { songId ->
-						reportPlaybackState(
-							songId = songId,
-							positionMs = player.currentPosition.coerceAtLeast(0L),
-							state = DomainPlaybackState.PLAYING
-						)
-					}
-				}
 
 				delay(2.seconds)
 			}
@@ -191,80 +160,41 @@ class ScrobbleExoListener(
 		newPosition: Player.PositionInfo,
 		reason: Int
 	) {
-		val songId = currentMediaId ?: player.currentMediaItem?.mediaId ?: return
-		val newPos = newPosition.positionMs.coerceAtLeast(0L)
-
 		val isSeekOrRepeat = reason == Player.DISCONTINUITY_REASON_SEEK ||
 			reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+		if (!isSeekOrRepeat) return
 
 		val jumpedToStart = newPosition.positionMs < 5000L
 		val wasFurtherAlong = oldPosition.positionMs > 10000L
 
-		if (isSeekOrRepeat && jumpedToStart && wasFurtherAlong) {
+		if (jumpedToStart && wasFurtherAlong) {
 			hasScrobbledCurrent = false
 			accumulatedPlayTime = 0
+			if (player.isPlaying) startProgressTracker()
 		}
 
-		if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
-			reportPlaybackState(
-				songId = songId,
-				positionMs = newPos,
-				state = getPlaybackState()
-			)
-		}
+		reporter.seeked()
 	}
 
 	override fun onIsPlayingChanged(isPlaying: Boolean) {
-		val songId = currentMediaId ?: player.currentMediaItem?.mediaId
-		if (isPlaying) {
-			startProgressTracker()
-			if (songId != null) {
-				reportPlaybackState(
-					songId = songId,
-					positionMs = player.currentPosition.coerceAtLeast(0L),
-					state = DomainPlaybackState.PLAYING
-				)
-				if (!hasSentNowPlaying) {
-					submitNowPlayingScrobble(songId)
-					hasSentNowPlaying = true
-				}
-			}
-		} else {
-			progressJob?.cancel()
-			if (songId != null) {
-				reportPlaybackState(
-					songId = songId,
-					positionMs = player.currentPosition.coerceAtLeast(0L),
-					state = getPlaybackState()
-				)
-			}
-		}
+		if (isPlaying) startProgressTracker() else progressJob?.cancel()
+		reporter.changed()
 	}
 
-	override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-		val songId = currentMediaId ?: player.currentMediaItem?.mediaId ?: return
-		reportPlaybackState(
-			songId = songId,
-			positionMs = player.currentPosition.coerceAtLeast(0L),
-			state = getPlaybackState()
-		)
-	}
+	override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = reporter.changed()
 
-	override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-		val songId = currentMediaId ?: player.currentMediaItem?.mediaId
-		if (songId != null) {
-			reportPlaybackState(
-				songId = songId,
-				positionMs = player.currentPosition.coerceAtLeast(0L),
-				state = getPlaybackState(),
-				playbackRate = playbackParameters.speed
-			)
-		}
-	}
+	override fun onPlaybackStateChanged(playbackState: Int) = reporter.changed()
+
+	override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) =
+		reporter.changed()
 
 	fun release() {
 		progressJob?.cancel()
 		player.removeListener(this)
-		scope.cancel()
+		reporter.stop()
+	}
+
+	private companion object {
+		const val RADIO_PREFIX = "radio_"
 	}
 }

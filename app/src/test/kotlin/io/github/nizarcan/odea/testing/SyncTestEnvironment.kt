@@ -47,6 +47,7 @@ class SyncTestEnvironment(
 ) : AutoCloseable {
 	val database: CacheDatabase
 	val sessionManager: SessionManager
+	val preferenceManager: PreferenceManager
 	val accountPreferences: AccountPreferences
 	val playlistVisibility: PlaylistVisibility
 	val dbRepository: DbRepository
@@ -114,9 +115,10 @@ class SyncTestEnvironment(
 			accountKeyPrefix = accountStore.preferenceKeyPrefix(accountId)
 		)
 
+		preferenceManager = PreferenceManager(settings)
 		sessionManager = SessionManager(
 			settings = settings,
-			preferenceManager = PreferenceManager(settings),
+			preferenceManager = preferenceManager,
 			accountStore = accountStore,
 			serverFactory = factory,
 			accountSession = accountSession

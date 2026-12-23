@@ -93,6 +93,7 @@ import io.github.nizarcan.odea.domain.repository.AlbumRepository
 import io.github.nizarcan.odea.domain.repository.AudiobookChapterRepository
 import io.github.nizarcan.odea.domain.repository.SongRepository
 import io.github.nizarcan.odea.database.dao.AlbumDao
+import io.github.nizarcan.odea.database.entity.SyncActionType
 import io.github.nizarcan.odea.util.Logger
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -515,11 +516,13 @@ class ExoStateHolder(
 
 	private fun attachPlayerListeners(player: ExoPlayer) {
 		scrobbleListener = ScrobbleExoListener(
-			player,
-			reachability,
-			syncManager,
-			sessionManager,
-			preferenceManager
+			player = player,
+			isReachable = reachability.isReachable,
+			sessionManager = sessionManager,
+			preferenceManager = preferenceManager,
+			queueScrobble = { songId, time ->
+				syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, time)
+			}
 		)
 
 		chapterControls = AudiobookChapterControls(
