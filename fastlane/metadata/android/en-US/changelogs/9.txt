@@ -1,0 +1,7 @@
+Odea uses far less data and sends far fewer requests to your server. In a test, an hour of music on Navidrome took 31 requests instead of 422.
+
+The last song in a queue no longer counts as two plays. Songs now download in bursts instead of trickling in, and seeking within loaded audio no longer restarts a transcoded song.
+
+Syncing skips playlists that have not changed. Album and artist details are kept for a day, so pull to refresh if you changed something on the server. Covers and profile pictures are downloaded less often.
+
+If you are a Navidrome administrator, you now see only your own playlists. You can turn this off in Settings.
