@@ -1,0 +1,5 @@
+Odea installs alongside the previous app. If you see an update prompt there, tap “View on GitHub” and download Odea.apk. The Update button cannot install Odea.
+
+Sign in again to access your library. Settings, credentials and downloads stay in the previous app. Keep it until you have what you need offline in Odea.
+
+Look for the orange needle on the new dial icon. Choose Default, Inverted or Jam in Settings. The dial turns on startup and stays still when system animations are off.
