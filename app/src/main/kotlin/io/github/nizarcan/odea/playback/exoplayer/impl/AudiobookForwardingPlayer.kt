@@ -6,8 +6,10 @@
 
 package io.github.nizarcan.odea.playback.exoplayer.impl
 
+import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 
 /**
  * Player exposed to the media session.
@@ -24,6 +26,7 @@ import androidx.media3.common.Player
  * never jumps to another file, and the last chapter's "next" does nothing. Restarting the first
  * chapter on "previous" is the regular chapter behaviour.
  */
+@OptIn(UnstableApi::class)
 class AudiobookForwardingPlayer(
 	private val delegate: Player,
 	private val controls: AudiobookChapterControls,

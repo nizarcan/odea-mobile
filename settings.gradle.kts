@@ -71,5 +71,6 @@ include(
 	":core:server",
 	":core:widgets"
 )
-includeMedia3(file("vendor/androidx-media"))
+
+includeMedia3(file("gradle/androidx-media"))
 includeBuild("vendor/subsonic-kotlin")

@@ -42,6 +42,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,8 +69,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import io.github.nizarcan.odea.R
@@ -326,14 +325,12 @@ private fun QueueInfoText(
 		queue.getOrNull(currentIndex)?.duration?.inWholeMilliseconds ?: 0L
 	}
 
+	val progressState = player.progress.collectAsStateWithLifecycle()
 	val elapsedMillis by remember(player, currentTrackMillis) {
-		player.progress.map {
-			(it * currentTrackMillis).toLong() / 1000 * 1000
-		}.distinctUntilChanged()
-	}.collectAsStateWithLifecycle(
-		initialValue =
-			(player.progress.value * currentTrackMillis).toLong() / 1000 * 1000
-	)
+		derivedStateOf {
+			(progressState.value * currentTrackMillis).toLong() / 1000 * 1000
+		}
+	}
 	val durationText = remember(
 		queueInfoType,
 		totalMillis,

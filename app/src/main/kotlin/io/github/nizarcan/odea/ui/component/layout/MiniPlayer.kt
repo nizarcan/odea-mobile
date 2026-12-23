@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,8 +51,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import io.github.nizarcan.odea.R
 import io.github.nizarcan.odea.di.LocalNavStack
@@ -364,9 +363,10 @@ private fun MiniPlayerBookSubtitle(
 	audiobookState: AudiobookPlaybackState,
 	bookTitle: String
 ) {
+	val bookPositionState = player.bookPosition.collectAsStateWithLifecycle()
 	val bookPositionSeconds by remember(player) {
-		player.bookPosition.map { it.inWholeSeconds }.distinctUntilChanged()
-	}.collectAsStateWithLifecycle(initialValue = player.bookPosition.value.inWholeSeconds)
+		derivedStateOf { bookPositionState.value.inWholeSeconds }
+	}
 
 	val remaining = audiobookState.remainingAt(bookPositionSeconds.seconds).toHoursMinutesSeconds()
 	MarqueeText(

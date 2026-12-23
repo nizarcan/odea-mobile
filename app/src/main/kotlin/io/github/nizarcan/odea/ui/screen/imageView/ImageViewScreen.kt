@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -134,9 +135,11 @@ fun ImageViewScreen(
 				onSetLoading = { loading = it }
 			)
 		}
-	) { _ ->
+	) { contentPadding ->
 		Surface(
-			modifier = Modifier.fillMaxSize(),
+			modifier = Modifier
+				.fillMaxSize()
+				.consumeWindowInsets(contentPadding),
 			color = containerColor,
 			contentColor = contentColor
 		) {

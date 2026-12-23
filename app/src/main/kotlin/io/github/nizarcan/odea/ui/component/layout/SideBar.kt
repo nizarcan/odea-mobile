@@ -30,6 +30,7 @@ import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,7 +43,6 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -239,9 +239,10 @@ private fun SideBarBookSubtitle(
 	audiobookState: AudiobookPlaybackState,
 	bookTitle: String
 ) {
+	val bookPositionState = player.bookPosition.collectAsStateWithLifecycle()
 	val bookPositionSeconds by remember(player) {
-		player.bookPosition.map { it.inWholeSeconds }.distinctUntilChanged()
-	}.collectAsStateWithLifecycle(initialValue = player.bookPosition.value.inWholeSeconds)
+		derivedStateOf { bookPositionState.value.inWholeSeconds }
+	}
 
 	val remaining = audiobookState.remainingAt(bookPositionSeconds.seconds).toHoursMinutesSeconds()
 	Text(

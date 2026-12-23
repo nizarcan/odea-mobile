@@ -109,16 +109,28 @@
 	<string name="theme_mode_dark">داكن</string>
 	<string name="theme_mode_light">فاتح</string>
 	<plurals name="count_songs">
-		<item quantity="one">مفيش أغاني</item>
-		<item quantity="other">أغنية واحدة</item>
+		<item quantity="zero">مفيش أغاني</item>
+		<item quantity="one">أغنية واحدة</item>
+		<item quantity="two">أغنيتان</item>
+		<item quantity="few">%1$d أغانٍ</item>
+		<item quantity="many">%1$d أغنية</item>
+		<item quantity="other">%1$d أغنية</item>
 	</plurals>
 	<plurals name="count_albums">
-		<item quantity="one">مفيش ألبومات</item>
-		<item quantity="other">ألبوم واحد</item>
+		<item quantity="zero">مفيش ألبومات</item>
+		<item quantity="one">ألبوم واحد</item>
+		<item quantity="two">ألبومان</item>
+		<item quantity="few">%1$d ألبومات</item>
+		<item quantity="many">%1$d ألبومًا</item>
+		<item quantity="other">%1$d ألبوم</item>
 	</plurals>
 	<plurals name="count_artists">
-		<item quantity="one">مفيش فنانين</item>
-		<item quantity="other">فنان واحد</item>
+		<item quantity="zero">مفيش فنانين</item>
+		<item quantity="one">فنان واحد</item>
+		<item quantity="two">فنانان</item>
+		<item quantity="few">%1$d فنانين</item>
+		<item quantity="many">%1$d فنانًا</item>
+		<item quantity="other">%1$d فنان</item>
 	</plurals>
 	<string name="action_ok">تمام</string>
 	<string name="action_play">شغّل</string>

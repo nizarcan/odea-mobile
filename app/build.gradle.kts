@@ -39,6 +39,8 @@ android {
 		// TODO: remove lint disable
 		// lint false-positives on the widget receivers in :core:widgets (they do extend BroadcastReceiver)
 		disable += "Instantiatable"
+		// Locales are translated incrementally and missing strings fall back to the default English resources.
+		warning += "MissingTranslation"
 	}
 
 	defaultConfig {
