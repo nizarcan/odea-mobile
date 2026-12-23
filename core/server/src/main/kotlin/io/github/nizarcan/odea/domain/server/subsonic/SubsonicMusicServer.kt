@@ -31,6 +31,7 @@ import io.github.nizarcan.odea.domain.model.DomainShare
 import io.github.nizarcan.odea.domain.model.DomainSong
 import io.github.nizarcan.odea.domain.model.DomainUser
 import io.github.nizarcan.odea.domain.model.ServerLyrics
+import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.ChatServer
 import io.github.nizarcan.odea.domain.server.InvalidCredentialsException
 import io.github.nizarcan.odea.domain.server.MusicServer
@@ -48,7 +49,7 @@ import kotlin.time.Instant
 class SubsonicMusicServer(
 	private val client: SubsonicClient,
 	private val username: String?
-) : MusicServer, ChatServer, ShareServer, RadioServer {
+) : MusicServer, BulkSongServer, ChatServer, ShareServer, RadioServer {
 	private companion object {
 		val SEMVER_REGEX = Regex("""^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
 		const val ID3_SUPPORT = "v1.8.0"
@@ -174,6 +175,20 @@ class SubsonicMusicServer(
 
 	override suspend fun getSong(id: String): DomainSong =
 		call { client.getSong(id) }.toDomainModel()
+
+	override suspend fun getSongs(size: Int, offset: Int): List<DomainSong> {
+		if (!supportsID3()) throw ServerException("search3 is not supported by this server")
+
+		return call {
+			client.searchID3(
+				query = "",
+				artistCount = 0,
+				albumCount = 0,
+				songCount = size,
+				songOffset = offset
+			)
+		}.songs.map { it.toDomainModel() }
+	}
 
 	override suspend fun getArtists(): List<DomainArtist> =
 		call { client.getArtists() }

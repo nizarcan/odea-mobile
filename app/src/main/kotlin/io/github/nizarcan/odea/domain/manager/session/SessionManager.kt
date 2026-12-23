@@ -25,6 +25,7 @@ import io.github.nizarcan.odea.domain.accounts.AccountStore
 import io.github.nizarcan.odea.domain.accounts.defaultAccountLabel
 import io.github.nizarcan.odea.domain.model.DomainUser
 import io.github.nizarcan.odea.domain.server.AuthMethod
+import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.ChatServer
 import io.github.nizarcan.odea.domain.server.InvalidCredentialsException
 import io.github.nizarcan.odea.domain.server.MusicServer
@@ -196,6 +197,9 @@ class SessionManager(
 		credentials = initialCredentials
 	).bindTokenRefreshPersistence(accountId)
 		private set
+
+	val bulkSongs: BulkSongServer?
+		get() = api as? BulkSongServer
 
 	val chat: ChatServer?
 		get() = api as? ChatServer

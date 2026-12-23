@@ -181,6 +181,14 @@ interface AudiobookServer {
 	suspend fun markUnfinished(albumId: String, duration: Duration)
 }
 
+/**
+ * Optional capability for servers that can page through every song without going through albums.
+ */
+interface BulkSongServer {
+	/** Throws when the connected server does not support it, callers then fetch songs per album. */
+	suspend fun getSongs(size: Int, offset: Int): List<DomainSong>
+}
+
 interface ChatServer {
 	suspend fun getChatMessages(): List<DomainChatMessage>
 

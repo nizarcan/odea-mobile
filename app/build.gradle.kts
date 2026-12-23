@@ -16,6 +16,12 @@ configurations.configureEach {
 	exclude(group = "androidx.compose.material", module = "material")
 	// cache SNAPSHOT dependencies for less time, default 24h
 	resolutionStrategy.cacheChangingModulesFor(1, "hours")
+
+	if (name.endsWith("UnitTestRuntimeClasspath")) {
+		exclude(group = "androidx.sqlite", module = "sqlite-bundled-android")
+		exclude(group = "androidx.sqlite", module = "sqlite-android")
+		exclude(group = "androidx.room3", module = "room3-runtime-android")
+	}
 }
 
 val includeGitInfo = providers.gradleProperty("includeGitInfo")
@@ -33,6 +39,10 @@ android {
 
 	androidResources {
 		generateLocaleConfig = true
+	}
+
+	testOptions {
+		unitTests.isReturnDefaultValues = true
 	}
 
 	lint {
@@ -246,6 +256,10 @@ dependencies {
 
 	testImplementation(libs.junit)
 	testImplementation(libs.kotlin.test.junit)
+	testImplementation(libs.ktor.client.mock)
+	testImplementation(libs.androidx.sqlite.bundled.jvm)
+	testImplementation(libs.androidx.sqlite.jvm)
+	testImplementation(libs.androidx.room3.runtime.jvm)
 
 	androidTestImplementation(libs.androidx.test.runner)
 	androidTestImplementation(libs.androidx.test.ext.junit)

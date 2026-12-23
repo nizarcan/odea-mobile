@@ -7,6 +7,7 @@
 package io.github.nizarcan.odea.domain.server.navidrome
 
 import io.github.nizarcan.odea.preferences.AccountPreferences
+import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.MusicServer
 import io.github.nizarcan.odea.domain.server.ServerCredentials
 import io.github.nizarcan.odea.domain.server.ShareServer
@@ -28,6 +29,7 @@ class NavidromeMusicServerFactory(
 		val server = super.create(baseUrl, credentials)
 		val token = credentials as? ServerCredentials.Token ?: return server
 		val shares = server as? ShareServer ?: return server
+		val bulkSongs = server as? BulkSongServer ?: return server
 
 		val client = createOkHttpClient(
 			proxyUrl = accountPreferences.proxyUrl.getProxyUrlOrNull(),
@@ -39,6 +41,7 @@ class NavidromeMusicServerFactory(
 		return NavidromeMusicServer(
 			delegate = server,
 			subsonicShares = shares,
+			bulkSongs = bulkSongs,
 			navidrome = NavidromeClient(
 				baseUrl = baseUrl,
 				username = token.username,

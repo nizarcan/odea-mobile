@@ -49,8 +49,11 @@ import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainAlbumListType
 import io.github.nizarcan.odea.domain.model.DomainArtist
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
+import io.github.nizarcan.odea.domain.model.DomainSong
+import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.ServerException
 import io.github.nizarcan.odea.util.Logger
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 
 class DbRepository(
@@ -73,6 +76,7 @@ class DbRepository(
 
 	private companion object {
 		const val SYNC_CONCURRENCY = 20
+		const val SERVER_PAGE_SIZE = 500
 	}
 
 	private suspend fun <T> runDbOp(block: suspend () -> T): Result<T> =
@@ -174,40 +178,138 @@ class DbRepository(
 	suspend fun syncLibrarySongs(
 		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
 	): Result<Pair<Set<String>, Set<String>>> = runDbOp {
-		val pageSize = 500
-		var offset = 0
-		val allAlbumSummaries = mutableListOf<DomainAlbum>()
-
 		onProgress(0.0f, R.string.info_syncing_albums)
-		while (true) {
-			val batch =
-				sessionManager.api.getAlbums(
-					DomainAlbumListType.AlphabeticalByName,
-					pageSize,
-					offset
-				)
-			if (batch.isEmpty()) break
-			allAlbumSummaries.addAll(batch)
-			if (batch.size < pageSize) break
-			offset += pageSize
+		val summaries = fetchAlbumSummaries()
+		if (summaries.isEmpty()) return@runDbOp emptySet<String>() to emptySet()
+
+		onProgress(0.1f, R.string.info_syncing_albums)
+		val bulkSongIds = sessionManager.bulkSongs?.let { syncSongsInBulk(it, summaries, onProgress) }
+
+		val (validAlbumIds, validSongIds) = if (bulkSongIds == null) {
+			syncAlbumsIndividually(summaries.keys, summaries, onProgress)
+		} else {
+			// a library that changes between pages can shift songs past the offset, and albums past
+			// the summaries, so anything that does not add up is fetched on its own
+			val incompleteAlbumIds = bulkSongIds.keys - summaries.keys +
+				summaries.values
+					.filter { bulkSongIds[it.id].orEmpty().size < it.songCount.coerceAtLeast(1) }
+					.map { it.id }
+			val refetched = syncAlbumsIndividually(incompleteAlbumIds, summaries)
+
+			val completeSongIds = bulkSongIds - incompleteAlbumIds
+			(completeSongIds.keys + refetched.first) to
+				(completeSongIds.values.flatten() + refetched.second).toSet()
 		}
 
-		if (allAlbumSummaries.isEmpty()) return@runDbOp emptySet<String>() to emptySet()
+		Logger.i(
+			"DbRepository",
+			"- Sync result: ${validAlbumIds.size} albums, ${validSongIds.size} songs"
+		)
 
-		val totalAlbums = allAlbumSummaries.size
+		// series descriptions and progress are not part of the album payload
+		if (sessionManager.audiobooks != null) {
+			runCatching { syncSeries() }
+		}
+		if (sessionManager.progress != null) {
+			runCatching { progressRepository.refreshFromServer() }
+		}
+
+		onProgress(1.0f, R.string.info_syncing_saved)
+		validAlbumIds to validSongIds
+	}
+
+	private suspend fun fetchAlbumSummaries(): Map<String, DomainAlbum> {
+		val summaries = LinkedHashMap<String, DomainAlbum>()
+		var offset = 0
+		while (true) {
+			val batch = sessionManager.api.getAlbums(
+				DomainAlbumListType.AlphabeticalByName,
+				SERVER_PAGE_SIZE,
+				offset
+			)
+			batch.associateByTo(summaries) { it.id }
+			if (batch.size < SERVER_PAGE_SIZE) return summaries
+			offset += SERVER_PAGE_SIZE
+		}
+	}
+
+	/**
+	 * Returns the fetched song ids by album, or `null` when the songs have to be fetched per album.
+	 */
+	private suspend fun syncSongsInBulk(
+		server: BulkSongServer,
+		summaries: Map<String, DomainAlbum>,
+		onProgress: suspend (Float, Int) -> Unit
+	): Map<String, Set<String>>? {
+		val albums = summaries.mapValues { (_, summary) -> summary.toEntity() }
+		val expectedSongs = albums.values.sumOf { it.songCount }
+		val fetchedSongIds = mutableSetOf<String>()
+		val songIdsByAlbum = mutableMapOf<String, MutableSet<String>>()
+		var offset = 0
+
+		while (true) {
+			val page = try {
+				server.getSongs(SERVER_PAGE_SIZE, offset)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Logger.w("DbRepository", "could not fetch songs in bulk, fetching them per album", e)
+				return null
+			}
+
+			val newSongs = page.filter { fetchedSongIds.add(it.id) }
+			if (newSongs.isEmpty()) break
+			if (offset == 0) {
+				albums.values.chunked(dbChunkSize).forEach { albumDao.insertAlbums(it) }
+			}
+
+			val songEntities = newSongs.mapNotNull { song ->
+				val albumId = song.albumId ?: return@mapNotNull null
+				songIdsByAlbum.getOrPut(albumId, ::mutableSetOf).add(song.id)
+				albums[albumId]?.let { song.toEntityOf(it) }
+			}
+			songDao.insertSongs(songEntities)
+			offset += page.size
+
+			val fetched = fetchedSongIds.size
+			onProgress(
+				0.1f + 0.8f * (fetched.toFloat() / expectedSongs.coerceAtLeast(fetched)),
+				R.string.info_syncing_albums
+			)
+
+			// a short page below the expected total may just be a server with a lower page limit
+			if (page.size < SERVER_PAGE_SIZE && expectedSongs in 1..fetched) break
+		}
+
+		return songIdsByAlbum.takeIf { it.isNotEmpty() }
+	}
+
+	private fun DomainSong.toEntityOf(album: AlbumEntity): SongEntity = toEntity(
+		artistIdOverride = album.artistId.takeIf { artistId.isBlank() && it.isNotBlank() },
+		artistNameOverride = album.artistName
+			.takeIf { artistName.isNullOrBlank() && !it.isNullOrBlank() }
+	)
+
+	private suspend fun syncAlbumsIndividually(
+		albumIds: Set<String>,
+		summaries: Map<String, DomainAlbum>,
+		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
+	): Pair<Set<String>, Set<String>> {
+		if (albumIds.isEmpty()) return emptySet<String>() to emptySet()
+
+		val totalAlbums = albumIds.size
 		val completedAlbums = AtomicInt(0)
 		val audiobookSync = sessionManager.audiobooks != null
-		var finalSongsSynced = 0
 
 		val allValidAlbumIds = mutableSetOf<String>()
 		val allValidSongIds = mutableSetOf<String>()
 		val absGenreCounts = if (audiobookSync) mutableMapOf<String, Int>() else null
 
-		onProgress(0.1f, R.string.info_syncing_albums)
+		val undecodableAlbumIds = ConcurrentHashMap.newKeySet<String>()
 
-		val summaryChannel = Channel<DomainAlbum>(capacity = Channel.UNLIMITED)
-		allAlbumSummaries.forEach { summaryChannel.trySend(it) }
-		summaryChannel.close()
+		val albumIdChannel = Channel<String>(capacity = Channel.UNLIMITED)
+		albumIds.forEach { albumIdChannel.trySend(it) }
+		albumIdChannel.close()
 
 		val albumChannel = Channel<DomainAlbum>(capacity = 100)
 		val progressLock = Any()
@@ -219,9 +321,9 @@ class DbRepository(
 				val workerCount = minOf(SYNC_CONCURRENCY, totalAlbums)
 				List(workerCount) {
 					launch {
-						for (summary in summaryChannel) {
+						for (albumId in albumIdChannel) {
 							try {
-								val album = sessionManager.api.getAlbum(summary.id)
+								val album = sessionManager.api.getAlbum(albumId)
 
 								val done = completedAlbums.incrementAndGet()
 								val fetchProgress = 0.1f + (0.8f * (done.toFloat() / totalAlbums))
@@ -244,16 +346,18 @@ class DbRepository(
 
 								albumChannel.send(album)
 							} catch (e: Exception) {
+								val albumName = summaries[albumId]?.name
 								if (e is SerializationException) {
+									undecodableAlbumIds.add(albumId)
 									Logger.e(
 										"DbRepository",
-										"could not deserialize album ${summary.id} (${summary.name}); skipping it",
+										"could not deserialize album $albumId ($albumName); skipping it",
 										e
 									)
 								} else if (e.message != null && e.message!!.contains("DATA_NOT_FOUND")) {
 									Logger.e(
 										"DbRepository",
-										"album with id ${summary.id} (${summary.name}) not found; skipping it",
+										"album with id $albumId ($albumName) not found; skipping it",
 										e
 									)
 								} else {
@@ -273,7 +377,6 @@ class DbRepository(
 				val seriesAlbumIdsToClear = mutableListOf<String>()
 				val seriesById = LinkedHashMap<String, SeriesEntity>()
 				val seriesRefBatch = mutableListOf<BookSeriesCrossRef>()
-				val summariesMap = allAlbumSummaries.associateBy { it.id }
 
 				suspend fun flushChunk() {
 					if (albumBatch.isEmpty() && songBatch.isEmpty()) return
@@ -299,7 +402,6 @@ class DbRepository(
 						}
 					}
 
-					finalSongsSynced += songsToWrite.size
 					albumBatch.clear()
 					songBatch.clear()
 					metadataBatch.clear()
@@ -309,7 +411,7 @@ class DbRepository(
 				}
 
 				for (album in albumChannel) {
-					val summary = summariesMap[album.id]
+					val summary = summaries[album.id]
 					// summaries may not carry artist data (ABS list items have no author ids); a blank
 					// override would clobber the (correct) values from the full album
 					val albumEntity = album.toEntity(
@@ -349,12 +451,7 @@ class DbRepository(
 					}
 
 					album.songs.forEach { song ->
-						val songEntity = song.toEntity(
-							artistIdOverride = albumEntity.artistId
-								.takeIf { song.artistId.isBlank() && it.isNotBlank() },
-							artistNameOverride = albumEntity.artistName
-								.takeIf { song.artistName.isNullOrBlank() && !it.isNullOrBlank() }
-						)
+						val songEntity = song.toEntityOf(albumEntity)
 						songBatch.add(songEntity)
 						allValidSongIds.add(songEntity.songId)
 					}
@@ -380,21 +477,13 @@ class DbRepository(
 			}
 		}
 
-		Logger.i(
-			"DbRepository",
-			"- Sync result: $totalAlbums albums, $finalSongsSynced songs"
-		)
-
-		// series descriptions and progress are not part of the album payload
-		if (sessionManager.audiobooks != null) {
-			runCatching { syncSeries() }
-		}
-		if (sessionManager.progress != null) {
-			runCatching { progressRepository.refreshFromServer() }
+		// skipped albums still exist on the server, so their local copy must survive the cleanup
+		undecodableAlbumIds.forEach { albumId ->
+			allValidAlbumIds.add(albumId)
+			songDao.getSongsByAlbumId(albumId).mapTo(allValidSongIds) { it.songId }
 		}
 
-		onProgress(1.0f, R.string.info_syncing_saved)
-		allValidAlbumIds to allValidSongIds
+		return allValidAlbumIds to allValidSongIds
 	}
 
 	private suspend fun syncSeries() {
@@ -470,7 +559,8 @@ class DbRepository(
 					"could not deserialize playlist $playlistId; skipping it",
 					e
 				)
-				return@runDbOp emptySet()
+				return@runDbOp playlistDao.getPlaylistSongs(playlistId, Int.MAX_VALUE, 0)
+					.mapTo(mutableSetOf()) { it.songId }
 			} else {
 				throw e
 			}

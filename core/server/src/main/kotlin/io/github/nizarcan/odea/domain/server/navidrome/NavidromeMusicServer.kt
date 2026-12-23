@@ -14,6 +14,7 @@ import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainShare
 import io.github.nizarcan.odea.domain.model.DomainShareItem
 import io.github.nizarcan.odea.domain.model.DomainSong
+import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.MusicServer
 import io.github.nizarcan.odea.domain.server.PlaylistCoverServer
 import io.github.nizarcan.odea.domain.server.ServerException
@@ -25,10 +26,11 @@ import kotlin.time.Instant
 class NavidromeMusicServer(
 	private val delegate: MusicServer,
 	private val subsonicShares: ShareServer,
+	bulkSongs: BulkSongServer,
 	private val navidrome: NavidromeClient,
 	private val baseUrl: String,
 	private val username: String
-) : MusicServer by delegate, ShareServer, PlaylistCoverServer {
+) : MusicServer by delegate, BulkSongServer by bulkSongs, ShareServer, PlaylistCoverServer {
 	private val detectionMutex = Mutex()
 	@Volatile
 	private var isNavidrome: Boolean? = null
