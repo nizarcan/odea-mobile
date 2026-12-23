@@ -76,7 +76,7 @@ class SongRepository(
 		reversed: Boolean = false,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainSong>> {
-		syncCoordinator.run(force = true).getOrThrow()
+		syncCoordinator.refresh().getOrThrow()
 		return getLocalData(listType, reversed, filters)
 	}
 

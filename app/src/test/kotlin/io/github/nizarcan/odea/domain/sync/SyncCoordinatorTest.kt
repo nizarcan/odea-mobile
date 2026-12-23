@@ -13,6 +13,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import io.github.nizarcan.odea.database.entity.SyncActionEntity
+import io.github.nizarcan.odea.database.entity.SyncActionType
 import io.github.nizarcan.odea.domain.model.DomainPlaylistListType
 import io.github.nizarcan.odea.domain.repository.GenreRepository
 import io.github.nizarcan.odea.domain.repository.PlaylistRepository
@@ -110,6 +112,42 @@ class SyncCoordinatorTest {
 		environment.syncCoordinator.run(force = true).getOrThrow()
 
 		assertEquals(2, server.count("getAlbumList2"))
+	}
+
+	@Test
+	fun aRefreshRightAfterASyncSendsLocalChangesButPullsNothing() = withEnvironment { environment ->
+		environment.syncCoordinator.refresh().getOrThrow()
+		assertEquals(1, server.count("getAlbumList2"))
+		server.resetRequests()
+		environment.database.syncActionDao().enqueue(
+			SyncActionEntity(actionType = SyncActionType.STAR, itemId = "song-1")
+		)
+
+		environment.syncCoordinator.refresh().getOrThrow()
+
+		assertEquals(listOf("star"), server.requests.map { it.endpoint })
+	}
+
+	@Test
+	fun aRefreshPullsAgainAfterAWhile() = withEnvironment { environment ->
+		environment.syncCoordinator.refresh().getOrThrow()
+		environment.accountPreferences.lastFullSyncTime -= 31_000
+
+		environment.syncCoordinator.refresh().getOrThrow()
+
+		assertEquals(2, server.count("getAlbumList2"))
+	}
+
+	@Test
+	fun aRefreshRetriesAFailedSyncRightAway() = withEnvironment { environment ->
+		server.intercept = { FakeSubsonicServer.error(0, "try later") }
+		assertTrue(environment.syncCoordinator.refresh().isFailure)
+		server.intercept = { null }
+		server.resetRequests()
+
+		environment.syncCoordinator.refresh().getOrThrow()
+
+		assertEquals(1, server.count("getAlbumList2"))
 	}
 
 	@Test

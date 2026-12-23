@@ -54,7 +54,7 @@ class AlbumRepository(
 		reversed: Boolean,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainAlbum>> {
-		syncCoordinator.run(force = true).getOrThrow()
+		syncCoordinator.refresh().getOrThrow()
 		return getLocalData(listType, reversed, filters)
 	}
 

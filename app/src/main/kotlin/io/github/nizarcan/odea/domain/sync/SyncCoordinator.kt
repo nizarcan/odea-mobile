@@ -20,7 +20,9 @@ import io.github.nizarcan.odea.domain.repository.DbRepository
 import io.github.nizarcan.odea.util.Logger
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class SyncCoordinator(
@@ -33,6 +35,7 @@ class SyncCoordinator(
 	private val fullSync = SharedSync(scope, ::runFullSync)
 	private val mutex = Mutex()
 	private val fullSyncThreshold = 1.hours
+	private val refreshThreshold = 30.seconds
 	private val isManualSyncPending = AtomicBoolean(false)
 
 	val isLoggedIn: Boolean
@@ -53,6 +56,14 @@ class SyncCoordinator(
 		fullSync.joinOrStart(onProgress)
 	} else {
 		fullSync.joinRunning() ?: processActions()
+	}
+
+	/** Pulls the library again unless that just happened, local changes are sent either way. */
+	suspend fun refresh(): Result<Unit> = run(force = !hasJustSynced())
+
+	private fun hasJustSynced(): Boolean {
+		val lastSync = Instant.fromEpochMilliseconds(accountPreferences.lastFullSyncTime)
+		return Clock.System.now() - lastSync in Duration.ZERO..refreshThreshold
 	}
 
 	/**
