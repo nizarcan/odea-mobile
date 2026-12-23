@@ -7,12 +7,7 @@
 package io.github.nizarcan.odea.domain.repository
 
 import androidx.paging.PagingData
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import io.github.nizarcan.odea.database.dao.PlaylistDao
 import io.github.nizarcan.odea.database.mapper.toDomainModel
 import io.github.nizarcan.odea.database.paging.createPagedFlow
@@ -62,16 +57,7 @@ class PlaylistRepository(
 		}
 
 		val playlists = dbRepository.syncPlaylists().getOrThrow()
-		val semaphore = Semaphore(8)
-		coroutineScope {
-			playlists.map { playlist ->
-				async {
-					semaphore.withPermit {
-						dbRepository.syncPlaylistSongs(playlist.playlistId).getOrThrow()
-					}
-				}
-			}.awaitAll()
-		}
+		dbRepository.syncPlaylistSongs(playlists).getOrThrow()
 		return getLocalData(listType, reversed, filters)
 	}
 

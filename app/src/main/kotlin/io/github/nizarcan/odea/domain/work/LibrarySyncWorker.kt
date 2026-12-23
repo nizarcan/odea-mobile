@@ -60,7 +60,7 @@ class LibrarySyncWorker(
 		var lastMessage = -1
 
 		return try {
-			val result = syncCoordinator.run(force) { progress, message ->
+			val onProgress: suspend (Float, Int) -> Unit = { progress, message ->
 				val now = SystemClock.elapsedRealtime()
 				val isBoundary = progress <= 0f || progress >= 1f || message != lastMessage
 				if (isBoundary || now - lastProgressUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS) {
@@ -75,6 +75,11 @@ class LibrarySyncWorker(
 
 					updateForeground(progress, message)
 				}
+			}
+			val result = if (force) {
+				syncCoordinator.runManually(onProgress)
+			} else {
+				syncCoordinator.run(onProgress = onProgress)
 			}
 
 			if (result.isSuccess) {

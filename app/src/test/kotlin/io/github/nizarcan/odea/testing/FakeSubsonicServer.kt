@@ -44,7 +44,10 @@ class FakeSubsonicServer {
 		val id: String,
 		val name: String,
 		val songIds: List<String>,
-		val owner: String? = USERNAME
+		val owner: String? = USERNAME,
+		val revision: Long = 0,
+		val validUntil: Instant? = null,
+		val reportedSongCount: Int = songIds.size
 	)
 
 	@Volatile
@@ -673,7 +676,7 @@ class FakeSubsonicServer {
 	private fun playlistJson(playlist: FakePlaylist, includeSongs: Boolean): JsonObject {
 		val idx = numericIndex(playlist.id)
 		val created = instantString(idx * 43_200L)
-		val changed = instantString(idx * 43_200L + 86_400L)
+		val changed = instantString(idx * 43_200L + 86_400L + playlist.revision)
 
 		return buildJsonObject {
 			put("id", playlist.id)
@@ -681,10 +684,11 @@ class FakeSubsonicServer {
 			playlist.owner?.let { put("owner", it) }
 			put("comment", "Playlist ${playlist.id}")
 			put("coverArt", "playlist-cover-${playlist.id}")
-			put("songCount", playlist.songIds.size)
+			put("songCount", playlist.reportedSongCount)
 			put("duration", playlist.songIds.sumOf { songDurationSeconds(it) })
 			put("created", created)
 			put("changed", changed)
+			playlist.validUntil?.let { put("validUntil", it.toString()) }
 			put("public", idx % 2 == 0)
 			put("readonly", false)
 			putJsonArray("allowedUsers") { add(USERNAME) }

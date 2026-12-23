@@ -148,7 +148,8 @@ class SyncTestEnvironment(
 			syncDao = database.syncActionDao(),
 			sessionManager = sessionManager,
 			progressRepository = progressRepository,
-			audiobookDao = database.audiobookDao()
+			audiobookDao = database.audiobookDao(),
+			accountPreferences = accountPreferences
 		)
 
 		syncCoordinator = SyncCoordinator(

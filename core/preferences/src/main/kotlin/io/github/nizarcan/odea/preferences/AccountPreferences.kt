@@ -6,6 +6,7 @@
 
 package io.github.nizarcan.odea.preferences
 
+import io.github.nizarcan.odea.domain.model.SyncedPlaylist
 import io.github.nizarcan.odea.preferences.base.BasePreferenceManager
 import com.russhwolf.settings.Settings as KmpSettings
 
@@ -24,6 +25,10 @@ public class AccountPreferences(
 
 	var customHeaders by preference(key = accountKey("customHeaders"), "")
 	var lastFullSyncTime by preference(key = accountKey("lastFullSyncTime"), 0L)
+	var syncedPlaylists by jsonPreference<Map<String, SyncedPlaylist>>(
+		key = accountKey("syncedPlaylists"),
+		defaultValue = emptyMap()
+	)
 	var proxyUrl by preference(key = accountKey("proxyUrl"), "")
 	var dangerousSslNoopEnabled by preference(key = accountKey("dangerousSslNoopEnabled"), false)
 	var ownPlaylistsOnly by preference(key = accountKey("ownPlaylistsOnly"), true)

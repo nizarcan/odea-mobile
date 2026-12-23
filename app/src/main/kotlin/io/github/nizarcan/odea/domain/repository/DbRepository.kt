@@ -50,8 +50,10 @@ import io.github.nizarcan.odea.domain.model.DomainAlbumListType
 import io.github.nizarcan.odea.domain.model.DomainArtist
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.domain.model.DomainSong
+import io.github.nizarcan.odea.domain.model.SyncedPlaylist
 import io.github.nizarcan.odea.domain.server.BulkSongServer
 import io.github.nizarcan.odea.domain.server.ServerException
+import io.github.nizarcan.odea.preferences.AccountPreferences
 import io.github.nizarcan.odea.util.Logger
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -68,9 +70,10 @@ class DbRepository(
 	private val syncDao: SyncActionDao,
 	private val sessionManager: SessionManager,
 	private val progressRepository: ProgressRepository,
-	private val audiobookDao: AudiobookDao
+	private val audiobookDao: AudiobookDao,
+	private val accountPreferences: AccountPreferences
 ) {
-	private val concurrentRequestLimit = Semaphore(SYNC_CONCURRENCY)
+	private val syncedPlaylistsLock = Any()
 
 	private val dbChunkSize = 500 // should be enough
 
@@ -101,7 +104,12 @@ class DbRepository(
 		Logger.i("DbRepository", "Database wiped completely.")
 	}
 
+	/**
+	 * Only playlists the server reports as changed are fetched, unless [refetchPlaylists] says
+	 * otherwise once the library is done.
+	 */
 	suspend fun syncEverything(
+		refetchPlaylists: () -> Boolean = { false },
 		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
 	): Result<Unit> = runDbOp {
 		coroutineScope {
@@ -147,26 +155,9 @@ class DbRepository(
 			validAlbumIds.addAll(libraryResult.first)
 			validSongIds.addAll(libraryResult.second)
 
-			val totalPlaylists = playlists.size
-			if (totalPlaylists > 0) {
-				val completedPlaylists = AtomicInt(0)
-
-				val playlistSongIdSets = playlists.map { playlist ->
-					async {
-						concurrentRequestLimit.withPermit {
-							val playlistSongIds =
-								syncPlaylistSongs(playlist.playlistId).getOrThrow()
-
-							val done = completedPlaylists.incrementAndGet()
-							val globalProgress = 0.75f + (0.25f * (done.toFloat() / totalPlaylists))
-							progressCallback(globalProgress, R.string.info_syncing_playlists)
-							playlistSongIds
-						}
-					}
-				}.awaitAll()
-
-				playlistSongIdSets.forEach { validSongIds.addAll(it) }
-			}
+			validSongIds += syncPlaylistSongs(playlists, refetchPlaylists()) { localProgress ->
+				progressCallback(0.75f + 0.25f * localProgress, R.string.info_syncing_playlists)
+			}.getOrThrow()
 
 			albumDao.deleteObsoleteAlbums(validAlbumIds)
 			songDao.deleteObsoleteSongs(validSongIds)
@@ -513,13 +504,83 @@ class DbRepository(
 		}
 
 		playlistDao.deleteObsoletePlaylists(validPlaylistIds)
+		updateSyncedPlaylists { synced -> synced.filterKeys { it in validPlaylistIds } }
 
 		Logger.i("DbRepository", "- Playlist sync result: ${playlistEntities.size} playlists found")
 
 		playlistEntities
 	}
 
-	suspend fun savePlaylistSongs(playlist: DomainPlaylist): Set<String> {
+	/**
+	 * Stores the songs of every playlist that is not complete and up to date yet. Returns the song
+	 * ids of all [playlists], including the ones that were not fetched.
+	 */
+	suspend fun syncPlaylistSongs(
+		playlists: List<PlaylistEntity>,
+		refetchAll: Boolean = false,
+		onProgress: suspend (Float) -> Unit = {}
+	): Result<Set<String>> = runDbOp {
+		val synced = if (refetchAll) emptyMap() else accountPreferences.syncedPlaylists
+		val fetched = ConcurrentHashMap<String, SyncedPlaylist>()
+		val completed = AtomicInt(0)
+		val requestLimit = Semaphore(SYNC_CONCURRENCY)
+
+		try {
+			coroutineScope {
+				playlists.map { playlist ->
+					async {
+						requestLimit.withPermit {
+							val songIds = upToDateSongIds(playlist, synced[playlist.playlistId])
+								?: fetchPlaylistSongs(playlist.playlistId, fetched::put)
+							onProgress(completed.incrementAndGet().toFloat() / playlists.size)
+							songIds
+						}
+					}
+				}.awaitAll().flatMapTo(HashSet()) { it }
+			}
+		} finally {
+			updateSyncedPlaylists { it + fetched }
+		}
+	}
+
+	private suspend fun upToDateSongIds(
+		playlist: PlaylistEntity,
+		synced: SyncedPlaylist?
+	): Collection<String>? {
+		val isCurrent = synced != null &&
+			playlist.reportsChanges() &&
+			playlist.modifiedAt == synced.modifiedAt &&
+			playlist.songCount == synced.songCount
+		if (!isCurrent) return null
+
+		return playlistDao.getPlaylistSongIds(playlist.playlistId)
+			.takeIf { it.size == synced.storedSongs }
+	}
+
+	/**
+	 * Smart playlists, recognizable by their expiry, are only evaluated once they are fetched, and
+	 * servers without a modification date report the epoch.
+	 */
+	private fun PlaylistEntity.reportsChanges() =
+		validUntil == null && modifiedAt.toEpochMilliseconds() > 0
+
+	private fun updateSyncedPlaylists(
+		transform: (Map<String, SyncedPlaylist>) -> Map<String, SyncedPlaylist>
+	) = synchronized(syncedPlaylistsLock) {
+		val current = accountPreferences.syncedPlaylists
+		val updated = transform(current)
+		if (updated != current) accountPreferences.syncedPlaylists = updated
+	}
+
+	suspend fun savePlaylistSongs(playlist: DomainPlaylist) {
+		storePlaylistSongs(playlist)
+		updateSyncedPlaylists { it + (playlist.id to playlist.toSyncedPlaylist()) }
+	}
+
+	private fun DomainPlaylist.toSyncedPlaylist() =
+		SyncedPlaylist(modifiedAt = modifiedAt, songCount = songCount, storedSongs = songs.size)
+
+	private suspend fun storePlaylistSongs(playlist: DomainPlaylist): Set<String> {
 		val songEntities = playlist.songs.map { it.toEntity() }
 		val songIds = songEntities.mapTo(HashSet(songEntities.size)) { it.songId }
 
@@ -549,7 +610,10 @@ class DbRepository(
 		return songIds
 	}
 
-	suspend fun syncPlaylistSongs(playlistId: String): Result<Set<String>> = runDbOp {
+	private suspend fun fetchPlaylistSongs(
+		playlistId: String,
+		onStored: (String, SyncedPlaylist) -> Unit
+	): Collection<String> {
 		val playlist = try {
 			sessionManager.api.getPlaylist(playlistId)
 		} catch (e: Exception) {
@@ -559,13 +623,13 @@ class DbRepository(
 					"could not deserialize playlist $playlistId; skipping it",
 					e
 				)
-				return@runDbOp playlistDao.getPlaylistSongs(playlistId, Int.MAX_VALUE, 0)
-					.mapTo(mutableSetOf()) { it.songId }
+				return playlistDao.getPlaylistSongIds(playlistId)
 			} else {
 				throw e
 			}
 		}
-		savePlaylistSongs(playlist)
+		return storePlaylistSongs(playlist)
+			.also { onStored(playlistId, playlist.toSyncedPlaylist()) }
 	}
 
 	suspend fun syncGenres(): Result<Unit> = runDbOp {

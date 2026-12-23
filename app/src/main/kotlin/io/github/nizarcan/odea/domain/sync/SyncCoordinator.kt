@@ -18,6 +18,7 @@ import io.github.nizarcan.odea.domain.manager.session.SessionManager
 import io.github.nizarcan.odea.domain.manager.session.SessionState
 import io.github.nizarcan.odea.domain.repository.DbRepository
 import io.github.nizarcan.odea.util.Logger
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -32,6 +33,7 @@ class SyncCoordinator(
 	private val fullSync = SharedSync(scope, ::runFullSync)
 	private val mutex = Mutex()
 	private val fullSyncThreshold = 1.hours
+	private val isManualSyncPending = AtomicBoolean(false)
 
 	val isLoggedIn: Boolean
 		get() = sessionManager.sessionState.value is SessionState.Authenticated
@@ -54,6 +56,22 @@ class SyncCoordinator(
 	}
 
 	/**
+	 * A full sync that also fetches playlists that did not change. A running sync picks this up
+	 * when it gets to the playlists, if it is already past them another one is needed.
+	 */
+	suspend fun runManually(
+		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
+	): Result<Unit> {
+		isManualSyncPending.set(true)
+		val result = fullSync.joinOrStart(onProgress)
+		return if (result.isSuccess && isLoggedIn && isManualSyncPending.get()) {
+			fullSync.joinOrStart(onProgress)
+		} else {
+			result
+		}
+	}
+
+	/**
 	 * Waits for the running full sync, which also covers artists, playlists and genres. Returns
 	 * `null` when none is running.
 	 */
@@ -68,7 +86,10 @@ class SyncCoordinator(
 
 		Logger.i("SyncCoordinator", "Starting full library pull...")
 
-		val result = repository.syncEverything(onProgress)
+		val result = repository.syncEverything(
+			refetchPlaylists = { isManualSyncPending.getAndSet(false) },
+			onProgress = onProgress
+		)
 		result.onSuccess {
 			accountPreferences.lastFullSyncTime = Clock.System.now().toEpochMilliseconds()
 			Logger.i("SyncCoordinator", "Full library sync complete.")

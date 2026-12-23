@@ -14,6 +14,7 @@ import androidx.room3.Query
 import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
+import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 import io.github.nizarcan.odea.database.entity.PlayableSongRow
 import io.github.nizarcan.odea.database.entity.PlaylistEntity
@@ -48,10 +49,10 @@ interface PlaylistDao {
 	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE (:owner IS NULL OR owner IS NULL OR owner = :owner COLLATE NOCASE)")
 	fun observePlaylistCount(owner: String? = null): Flow<Int>
 
-	@Insert(onConflict = OnConflictStrategy.REPLACE)
+	@Upsert
 	suspend fun insertPlaylist(playlist: PlaylistEntity)
 
-	@Insert(onConflict = OnConflictStrategy.REPLACE)
+	@Upsert
 	suspend fun insertPlaylists(playlists: List<PlaylistEntity>)
 
 	@Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -106,6 +107,9 @@ interface PlaylistDao {
 
 	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchPlaylistCount(query: String): Int
+
+	@Query("SELECT songId FROM PlaylistSongCrossRef WHERE playlistId = :playlistId")
+	suspend fun getPlaylistSongIds(playlistId: String): List<String>
 
 	@Query("""
 		SELECT s.* FROM SongEntity s
