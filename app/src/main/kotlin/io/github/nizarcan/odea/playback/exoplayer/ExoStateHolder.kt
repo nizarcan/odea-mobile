@@ -24,7 +24,6 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.AudioProcessorChain
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.Renderer
@@ -358,15 +357,7 @@ class ExoStateHolder(
 		)
 	}
 
-	private val loadControl: LoadControl = DefaultLoadControl.Builder().apply {
-		setBufferDurationsMs(
-			/* minBufferMs = */ 32_000,
-			/* maxBufferMs = */ 64_000,
-			/* bufferForPlaybackMs = */ 2_500,
-			/* bufferForPlaybackAfterRebufferMs = */ 5_000
-		)
-		setBackBuffer(10_000, true)
-	}.build()
+	private val loadControl: LoadControl = SongLoadControl(BufferBudget.forDevice(context))
 
 	@Synchronized
 	private fun createPlayerInstance(): ExoPlayer {
