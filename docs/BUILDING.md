@@ -79,6 +79,10 @@ whenever a `v*` tag is pushed.
 Tags with a suffix such as `v1.0.0-beta1` are published as prereleases, which the in-app updater
 skips. To rebuild an existing tag, run the workflow by hand from the Actions tab and enter the tag.
 
+The Gradle and FFmpeg caches are saved only by runs on `master`, because tags cannot read each other's
+caches. Dependency, submodule and workflow changes pushed to `master` refresh them without publishing.
+GitHub drops caches after 7 days without use. To refresh them by hand, run the workflow without a tag.
+
 The workflow needs these repository secrets:
 
 | Secret              | Value                              |

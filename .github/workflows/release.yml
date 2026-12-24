@@ -5,6 +5,9 @@ name: Release
 # Runs on every pushed `v*` tag. Can also be started by hand for a tag that already exists
 # (Actions > Release > Run workflow), which rebuilds it and replaces the release assets.
 #
+# Dependency, submodule and workflow changes on master, and manual runs without a tag, do the same
+# build without publishing. They save the caches: a cache saved on a tag cannot be read by any other tag.
+#
 # The tag has to match `versionName` in app/build.gradle.kts. Release notes come from
 # fastlane/metadata/android/en-US/changelogs/<versionCode>.txt on the triggering ref, with
 # GitHub's generated notes as a fallback when that file is missing.
@@ -17,13 +20,25 @@ name: Release
 
 on:
   push:
+    branches:
+      - master
     tags:
       - 'v*'
+    # path filters do not apply to tags
+    paths:
+      - .github/workflows/release.yml
+      - .gitmodules
+      - build-logic/**
+      - build.gradle.kts
+      - gradle/**
+      - gradle.properties
+      - settings.gradle.kts
+      - vendor/**
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and publish, e.g. v0.2.1
-        required: true
+        description: Existing tag to build and publish, e.g. v0.2.1. Leave empty to only refresh the caches.
+        required: false
         type: string
 
 permissions:
@@ -35,6 +50,7 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
+  PUBLISH: ${{ inputs.tag != '' || github.ref_type == 'tag' }}
   # every release must be signed with this certificate, otherwise in-app updates break
   # (replaced the original key 9cede69f…a221d3 as of v0.2.1)
   EXPECTED_CERT_SHA256: 1d4fd4d4139aece2c94a3026c37113fcbe409a73b372a241c60a448abbff2426
@@ -47,10 +63,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Check out the tag
+      - name: Check out the source
         uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           submodules: recursive
 
       # release notes are read from the triggering ref, so notes can be added after tagging
@@ -65,7 +81,7 @@ jobs:
         run: |
           version_name=$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
           version_code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
-          if [ "$version_name" != "$TAG" ]; then
+          if [ "$PUBLISH" = true ] && [ "$version_name" != "$TAG" ]; then
             echo "::error::Tag $TAG does not match versionName $version_name in app/build.gradle.kts"
             exit 1
           fi
@@ -125,7 +141,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          # app/build.gradle.kts is left out because every release changes its version
+          key: ${{ runner.os }}-gradle-${{ hashFiles('build-logic/**', 'build.gradle.kts', 'gradle/**', 'gradle.properties', 'settings.gradle.kts') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -168,6 +185,7 @@ jobs:
           echo "fingerprint=$(echo "$EXPECTED_CERT_SHA256" | sed -E 's/(..)/\1:/g; s/:$//')" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -209,7 +227,7 @@ jobs:
           fi
 
       - name: Save Gradle cache
-        if: always() && steps.gradle.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -218,7 +236,7 @@ jobs:
           key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       - name: Save FFmpeg build
-        if: always() && steps.ffmpeg.outputs.cache-hit != 'true' && hashFiles(format('{0}/android-libs/**', env.FFMPEG_DIR)) != ''
+        if: always() && github.ref == 'refs/heads/master' && steps.ffmpeg.outputs.cache-hit != 'true' && hashFiles(format('{0}/android-libs/**', env.FFMPEG_DIR)) != ''
         uses: actions/cache/save@v6
         with:
           path: |
