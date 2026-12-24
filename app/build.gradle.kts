@@ -57,8 +57,8 @@ android {
 		applicationId = "io.github.nizarcan.odea"
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-		versionCode = 9
-		versionName = "v0.3.2"
+		versionCode = 10
+		versionName = "v0.3.3"
 	}
 
 	signingConfigs {
