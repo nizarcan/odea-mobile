@@ -6,8 +6,7 @@ A modern **Audiobookshelf** client for Android, styled with the Material 3 Expre
 
 Odea (`io.github.nizarcan.odea`) installs alongside the previous app. Sign in
 again to access your server library. Local settings and downloads stay with the previous app.
-The launcher and welcome screen use the Odea dial. You can change its colors
-in the app icon picker.
+Choose from 39 Odea dial designs in **Settings > Appearance > Application icon**.
 
 > [!NOTE]
 > Odea is in early development. It is currently being adapted from a Subsonic/Jellyfin music

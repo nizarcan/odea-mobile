@@ -90,7 +90,6 @@
     <string name="subtitle_streaming_quality">스트리밍 품질 설정</string>
     <string name="subtitle_download_quality">다운로드 품질 설정</string>
     <string name="subtitle_dynamic_theming">커버 아트에 따라 앨범과 아티스트 보기의 테마를 동적으로 지정해요</string>
-    <string name="subtitle_app_icon_designer">디자인: %1$s</string>
     <string name="subtitle_local_network_denied">서버에 접속하기 위해 로컬 네트워크 접근을 허용해야해요.</string>
     <string name="subtitle_notifications_denied">다운로드와 동기화 알림을 받기 위해 알림 권한을 허용해야해요.</string>
     <string name="subtitle_equalizer_disabled">오디오 오프로드가 비활성화 되어있으면 사용할 수 없어요</string>

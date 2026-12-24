@@ -356,7 +356,6 @@
     <string name="info_repeat_all">Ripeti tutto</string>
     <string name="option_sort_year">Anno</string>
     <string name="subtitle_dynamic_theming">Applica un tema dinamico nella pagina degli album e artisti basandosi sulla copertina</string>
-    <string name="subtitle_app_icon_designer">Disegnato da: %1$s</string>
     <string name="option_choose_app_icon">Icona dell\'app</string>
     <string name="option_dynamic_theming">Tema dinamico</string>
     <string name="info_app_icon">Cambiare icona, chiuderà Odea come richiesto da Android. Alcune icone potrebbero sembrare identiche nella home se il launcher applica un tema dinamico ai colori dell\'icona.</string>
@@ -534,7 +533,6 @@
     <string name="subtitle_swipe_to_dismiss">\"Nascondi se idle\" deve essere attivo</string>
     <string name="option_swipe_to_dismiss">Trascina per ignorare</string>
     <string name="title_matrix_space">Istanza matrix</string>
-    <string name="notice_app_icon_changed">Icona dell\' app cambiata, riavvio dell\' app!</string>
     <string name="option_mini_player_progress_style_line">Linea</string>
     <string name="option_mini_player_progress_style_overlay">Sovrapposto</string>
 </resources>

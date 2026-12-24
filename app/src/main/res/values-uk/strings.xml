@@ -81,7 +81,6 @@
     <string name="subtitle_streaming_quality">Налаштуйте якість музики під час потокового відтворення</string>
     <string name="subtitle_download_quality">Налаштуйте якість завантаженої музики</string>
     <string name="subtitle_dynamic_theming">Автоматично підбирати оформлення альбомів і виконавців за кольорами обкладинки</string>
-    <string name="subtitle_app_icon_designer">Дизайн: %1$s</string>
     <string name="subtitle_local_network_denied">Щоб підключитися до сервера, надайте Odea доступ до локальної мережі.</string>
     <string name="subtitle_configure_lyric_providers">Виберіть, звідки завантажувати тексти пісень</string>
     <string name="option_off">Вимкнено</string>
@@ -543,7 +542,6 @@
     <string name="title_integrations">Інтеграції</string>
     <string name="action_edit_api_key">Редагувати ключ API %1$s</string>
     <string name="title_matrix_space">Простір Matrix</string>
-    <string name="notice_app_icon_changed">Значок додатку змінився, додаток закривається!</string>
     <string name="option_mini_player_progress_style_line">Лінія</string>
     <string name="option_mini_player_progress_style_overlay">Накладання</string>
     <string name="title_storage_usage">Використання сховища</string>

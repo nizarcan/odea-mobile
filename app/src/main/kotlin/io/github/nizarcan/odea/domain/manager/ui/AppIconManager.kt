@@ -8,69 +8,70 @@ package io.github.nizarcan.odea.domain.manager.ui
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.widget.Toast
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Build
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
-import io.github.nizarcan.odea.R
-import io.github.nizarcan.odea.preferences.PreferenceManager
 import io.github.nizarcan.odea.domain.model.settings.AppIconVariant
+import io.github.nizarcan.odea.preferences.PreferenceManager
 
 class AppIconManager(
 	private val context: Context,
 	private val preferenceManager: PreferenceManager
 ) {
-	fun setVariant(newVariant: AppIconVariant) {
-		Toast.makeText(
-			context,
-			context.getString(R.string.notice_app_icon_changed),
-			Toast.LENGTH_SHORT
-		).show()
-		preferenceManager.appIconVariant = newVariant
-		AppIconVariant.entries.forEach { variant ->
-			context.packageManager.setComponentEnabledSetting(
-				ComponentName(
-					context.packageName,
-					"${context.packageName}.${variant.activityName}"
-				),
-				if (variant == newVariant) {
-					PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-				} else {
-					PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-				},
-				PackageManager.DONT_KILL_APP
-			)
-		}
+	private val iconResources by lazy {
+		context.packageManager.getPackageInfo(
+			context.packageName,
+			PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS
+		).activities.orEmpty().associate { it.name to it.icon }
 	}
 
-	fun getIcon(variant: AppIconVariant): Any {
-		val resources = context.resources
+	private fun component(variant: AppIconVariant) =
+		ComponentName(context.packageName, "${context.packageName}.${variant.activityName}")
 
-		val iconRes = when (variant) {
-			AppIconVariant.Default -> R.mipmap.ic_launcher
-			AppIconVariant.Inverted -> R.mipmap.ic_launcher_inverted
-			AppIconVariant.Jam -> R.mipmap.ic_launcher_jam
-		}
+	fun setVariant(newVariant: AppIconVariant) {
+		val manager = context.packageManager
+		val launcher = Intent(Intent.ACTION_MAIN)
+			.addCategory(Intent.CATEGORY_LAUNCHER)
+			.setPackage(context.packageName)
+		val active = manager.queryIntentActivities(launcher, 0).map { it.activityInfo.name }
+		val next = component(newVariant)
+		val previous = AppIconVariant.entries.map(::component)
+			.filter { it != next && it.className in active }
 
-		val drawable = if (iconRes != 0) {
-			ResourcesCompat.getDrawable(resources, iconRes, null)
+		val flags = PackageManager.DONT_KILL_APP
+		val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+		val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			manager.setComponentEnabledSettings(
+				listOf(PackageManager.ComponentEnabledSetting(next, enable, flags)) +
+					previous.map { PackageManager.ComponentEnabledSetting(it, disable, flags) }
+			)
 		} else {
-			val activityName = "${context.packageName}.${variant.activityName}"
-			val componentName = ComponentName(context.packageName, activityName)
-			try {
-				val info = context.packageManager.getActivityInfo(
-					componentName,
-					PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS
-				)
-				val activityResources =
-					context.packageManager.getResourcesForActivity(componentName)
-				ResourcesCompat.getDrawable(activityResources, info.icon, null)
-			} catch (_: Exception) {
-				null
-			}
-		} ?: context.packageManager.getApplicationIcon(context.packageName)
+			manager.setComponentEnabledSetting(next, enable, flags)
+			previous.forEach { manager.setComponentEnabledSetting(it, disable, flags) }
+		}
+		preferenceManager.appIconVariant = newVariant
+	}
 
-		return drawable.toBitmap(512, 512).asImageBitmap()
+	fun getIcon(variant: AppIconVariant, sizePx: Int): ImageBitmap {
+		val resource = iconResources.getValue(component(variant).className)
+		val drawable = requireNotNull(context.getDrawable(resource))
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || drawable !is AdaptiveIconDrawable) {
+			return drawable.toBitmap(sizePx, sizePx).asImageBitmap()
+		}
+		// Only the middle 72 dp of the 108 dp canvas is visible. Drawing the layers skips the system mask.
+		val inset = sizePx / 4
+		return createBitmap(sizePx, sizePx).applyCanvas {
+			for (layer in listOfNotNull(drawable.background, drawable.foreground)) {
+				layer.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
+				layer.draw(this)
+			}
+		}.asImageBitmap()
 	}
 }

@@ -256,7 +256,6 @@
 	<string name="subtitle_streaming_quality">Pas de qualiteit van gestreamde muziek aan</string>
 	<string name="subtitle_download_quality">Pas de qualiteit van gedownloade muziek aan</string>
 	<string name="subtitle_dynamic_theming">Pas kleuren automatisch aan de coverkleuren aan</string>
-	<string name="subtitle_app_icon_designer">Ontworpen door: %1$s</string>
 	<string name="subtitle_local_network_denied">U dient Odea netwerk toegang te geven om met een server te verbinden</string>
 	<string name="subtitle_configure_lyric_providers">Bronnen voor songtexten aanpassen</string>
 	<string name="option_off">Uit</string>

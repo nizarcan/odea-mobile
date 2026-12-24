@@ -46,7 +46,6 @@
     <string name="subtitle_offline_mode">Styrer når appen settes i frakobletmodus. Krever omstart</string>
     <string name="subtitle_streaming_quality">Juster kvaliteten på musikk ved strømming</string>
     <string name="subtitle_download_quality">Justerer kvaliteten på nedlastet musikk</string>
-    <string name="subtitle_app_icon_designer">Designet av: %1$s</string>
     <string name="subtitle_local_network_denied">Odea trenger tilgang til ditt lokalenettverk for å nå tjeneren.</string>
     <string name="option_off">Av</string>
     <string name="option_now_playing_background_style">Bakgrunnsstil</string>
@@ -454,5 +453,4 @@
     <string name="alt_addresses_edit_address">Rediger adresse</string>
     <string name="notice_deleted_downloads">Slett nedlastinger.</string>
     <string name="action_move_downloads">Flytt nedlastinger</string>
-    <string name="notice_app_icon_changed">App ikonet er endret. Lukker app.</string>
 </resources>

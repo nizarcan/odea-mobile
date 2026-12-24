@@ -276,7 +276,6 @@
 	<string name="title_theme_mode">Tema modu</string>
 	<string name="title_account">Hesap</string>
 	<string name="title_github">GitHub</string>
-	<string name="subtitle_app_icon_designer">%1$s Tarafından tasarlanmıştır</string>
 	<string name="option_off">Kapalı</string>
 	<string name="option_now_playing_song_info">Teknik müzik bilgisini göster</string>
 	<string name="option_now_playing_slider_style_slim">İnce</string>

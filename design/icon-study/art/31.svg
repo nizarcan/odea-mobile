@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18.5 -18.5 137 137" width="1024" height="1024">
+<defs>
+<clipPath id="ring">
+<path transform="rotate(42 50 50)" d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"/>
+</clipPath>
+<clipPath id="hole">
+<circle cx="50" cy="50" r="26.3" fill="white" />
+</clipPath>
+<linearGradient id="dusk" x2="0%" y2="100%">
+<stop offset="0.0" stop-color="#3f184b"/>
+<stop offset="1.0" stop-color="#8b2e5f"/>
+</linearGradient>
+</defs>
+<rect x="-22" y="-22" width="144" height="144" fill="url(#dusk)" />
+<g transform="rotate(42 50 50)">
+<path d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" fill="#ffca6c" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="2" width="96" height="12" fill="#fff2af" />
+<rect x="2" y="2" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="14" width="96" height="12" fill="#ffda71" />
+<rect x="2" y="14" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="26" width="96" height="12" fill="#ffbb56" />
+<rect x="2" y="26" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="38" width="96" height="12" fill="#ff9749" />
+<rect x="2" y="38" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="50" width="96" height="12" fill="#ff7448" />
+<rect x="2" y="50" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="62" width="96" height="12" fill="#ff5659" />
+<rect x="2" y="62" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="74" width="96" height="12" fill="#f14369" />
+<rect x="2" y="74" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g clip-path="url(#ring)">
+<rect x="2" y="86" width="96" height="12" fill="#d8377a" />
+<rect x="2" y="86" width="96" height="0.75" fill="#571c4b" />
+</g>
+<g transform="rotate(42 50 50)">
+<path d="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" fill="#fff5da" />
+</g>
+</svg>

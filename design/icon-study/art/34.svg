@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18.5 -18.5 137 137" width="1024" height="1024">
+<defs>
+<clipPath id="ring">
+<path transform="rotate(42 50 50)" d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"/>
+</clipPath>
+<clipPath id="hole">
+<circle cx="50" cy="50" r="26.3" fill="white" />
+</clipPath>
+<linearGradient id="s58" gradientUnits="userSpaceOnUse" x1="80.52973146163134" x2="63.485837362972845" y1="30.922906487604624" y2="83.37861876440434">
+<stop offset="0.0" stop-color="#fdc5ac"/>
+<stop offset="0.5" stop-color="#ff695b"/>
+<stop offset="1.0" stop-color="#b11751"/>
+</linearGradient>
+<linearGradient id="s158" gradientUnits="userSpaceOnUse" x1="63.485837362972845" x2="14.197211766742157" y1="83.37861876440434" y2="53.76302467763552">
+<stop offset="0.0" stop-color="#ff7b85"/>
+<stop offset="0.5" stop-color="#f92c74"/>
+<stop offset="1.0" stop-color="#6f1ab7"/>
+</linearGradient>
+<linearGradient id="s264" gradientUnits="userSpaceOnUse" x1="14.197211766742157" x2="68.54137069676194" y1="53.76302467763552" y2="19.141977174723955">
+<stop offset="0.0" stop-color="#df99ff"/>
+<stop offset="0.5" stop-color="#9359ff"/>
+<stop offset="1.0" stop-color="#5334ff"/>
+</linearGradient>
+</defs>
+<rect x="-22" y="-22" width="144" height="144" fill="#140e26" />
+<g transform="rotate(42 50 50)">
+<path d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" fill="#6a2ecc" />
+</g>
+<g clip-path="url(#ring)">
+<path d="M92.1324,14.6467 A55,55 0 0,1 68.8111,101.683 L61.4907,59.6418 A15,15 0 0,0 55.3755,35.9963 Z" fill="url(#s58)" />
+<path d="M77.5,97.6314 A55,55 0 0,1 -4.86602,53.8366 L37.5644,58.3879 A15,15 0 0,0 62.8575,57.7256 Z" fill="url(#s158)" />
+<path d="M-3.36626,63.3057 A55,55 0 0,1 79.9551,3.87312 L50.785,35.0206 A15,15 0 0,0 39.0297,60.23 Z" fill="url(#s264)" />
+</g>
+<g transform="rotate(42 50 50)">
+<path d="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" fill="#fffac9" />
+</g>
+</svg>

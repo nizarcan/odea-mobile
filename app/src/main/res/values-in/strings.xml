@@ -329,7 +329,6 @@
 	<string name="title_chat">Obrolan</string>
 	<string name="subtitle_download_quality">Sesuaikan kualitas musik yang diunduh</string>
 	<string name="subtitle_dynamic_theming">Sesuaikan tema tampilan album dan artis secara dinamis berdasarkan gambar sampul</string>
-	<string name="subtitle_app_icon_designer">Dirancang oleh: %1$s</string>
 	<string name="subtitle_local_network_denied">Anda perlu memberikan izin kepada Odea untuk mengakses jaringan lokal agar server Anda dapat dijangkau.</string>
 	<string name="subtitle_notifications_denied">Anda perlu memberikan izin notifikasi kepada Odea untuk menerima notifikasi unduhan dan sinkronisasi.</string>
 	<string name="subtitle_equalizer">Sesuaikan dan tingkatkan audio</string>

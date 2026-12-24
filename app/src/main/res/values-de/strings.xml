@@ -341,7 +341,6 @@
     <string name="title_track_info">Liedinformationen</string>
     <string name="subtitle_download_quality">Download Qualität</string>
     <string name="subtitle_dynamic_theming">Album- und Künstleransicht werden dynamisch an das Cover angepasst</string>
-    <string name="subtitle_app_icon_designer">Entworfen von: %1$s</string>
     <string name="subtitle_local_network_denied">Odea benötigt Netzwerkberechtigungen um deinen Server zu erreichen.</string>
     <string name="option_artist_image_shape">Form des Künstlerbilds</string>
     <string name="option_sort_year">Jahr</string>
@@ -524,5 +523,4 @@
     <string name="title_matrix_space">Matrix-Space</string>
     <string name="option_mini_player_progress_style_line">Linie</string>
     <string name="option_mini_player_progress_style_overlay">Oberfläche</string>
-    <string name="notice_app_icon_changed">App Symbol geändert, schließe die App!</string>
 </resources>

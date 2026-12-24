@@ -7,10 +7,8 @@
 package io.github.nizarcan.odea.ui.screen.settings
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
@@ -63,6 +59,7 @@ import io.github.nizarcan.odea.R
 import io.github.nizarcan.odea.designsystem.theme.defaultFont
 import io.github.nizarcan.odea.di.LocalSizeClass
 import io.github.nizarcan.odea.domain.manager.ui.SnackBarManager
+import io.github.nizarcan.odea.domain.model.settings.AppIconVariant
 import io.github.nizarcan.odea.domain.update.AppUpdater
 import io.github.nizarcan.odea.icons.Icons
 import io.github.nizarcan.odea.icons.outlined.Code
@@ -77,6 +74,7 @@ import io.github.nizarcan.odea.ui.screen.settings.component.SettingsGroup
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsGroupDefaults
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsLinkItem
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsToggleItem
+import io.github.nizarcan.odea.ui.screen.settings.dialog.AppIconPreview
 import kotlin.random.Random
 
 private const val GITHUB_BASE_URL = "https://github.com/nizarcan/odea-mobile"
@@ -110,7 +108,7 @@ fun SettingsAboutScreen() {
 				.padding(horizontal = 16.dp),
 			verticalArrangement = Arrangement.spacedBy(SettingsGroupDefaults.GapBetweenGroups)
 		) {
-			AboutHeader()
+			AboutHeader(preferenceManager.appIconVariant)
 
 			if (AppUpdater.isSupported) {
 				UpdateSettings(preferenceManager)
@@ -260,7 +258,7 @@ private fun UpdateSettings(preferenceManager: PreferenceManager) {
 }
 
 @Composable
-private fun AboutHeader() {
+private fun AboutHeader(variant: AppIconVariant) {
 	val context = LocalContext.current
 	val packageInfo = remember {
 		context.packageManager.getPackageInfo(context.packageName, 0)
@@ -273,11 +271,7 @@ private fun AboutHeader() {
 		horizontalAlignment = Alignment.CenterHorizontally,
 		verticalArrangement = Arrangement.spacedBy(12.dp)
 	) {
-		AppIcon(
-			modifier = Modifier
-				.size(80.dp)
-				.clip(CircleShape)
-		)
+		AppIconPreview(variant, 80.dp)
 
 		Column(
 			horizontalAlignment = Alignment.CenterHorizontally,
@@ -310,24 +304,6 @@ private fun AboutHeader() {
 			)
 		}
 	}
-}
-
-@Composable
-private fun AppIcon(
-	modifier: Modifier = Modifier
-) {
-	val context = LocalContext.current
-	val bitmap = remember {
-		context.applicationInfo.loadIcon(context.packageManager)
-			.toBitmap(500, 500, Bitmap.Config.ARGB_8888)
-			.asImageBitmap()
-	}
-
-	Image(
-		bitmap = bitmap,
-		contentDescription = null,
-		modifier = modifier
-	)
 }
 
 @Composable

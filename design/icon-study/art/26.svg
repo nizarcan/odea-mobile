@@ -1,0 +1,639 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18.5 -18.5 137 137" width="1024" height="1024">
+<defs>
+<clipPath id="ring">
+<path transform="rotate(42 50 50)" d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"/>
+</clipPath>
+<clipPath id="hole">
+<circle cx="50" cy="50" r="26.3" fill="white" />
+</clipPath>
+<linearGradient id="paper" x2="50%" y2="100%">
+<stop offset="0.0" stop-color="#fbecc4"/>
+<stop offset="1.0" stop-color="#f1b972"/>
+</linearGradient>
+</defs>
+<rect x="-22" y="-22" width="144" height="144" fill="url(#paper)" />
+<g transform="rotate(42 50 50)">
+<path d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" fill="#14121a" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="27.2" fill="none" stroke="#635d5c" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="28.78" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="30.36" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="31.939999999999998" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="33.519999999999996" fill="none" stroke="#635d5c" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="35.1" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="36.68" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="38.26" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="39.84" fill="none" stroke="#635d5c" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="41.42" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="43.0" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<circle cx="50" cy="50" r="44.58" fill="none" stroke="#383438" stroke-width="0.45" />
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0">
+<path d="M113.028,61.1135 A64,64 0 0,1 112.798,62.3433 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0003923900118906055">
+<path d="M112.824,62.2118 A64,64 0 0,1 112.573,63.4374 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.001569560047562427">
+<path d="M112.601,63.3063 A64,64 0 0,1 112.329,64.5274 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0035315101070154567">
+<path d="M112.36,64.3969 A64,64 0 0,1 112.066,65.613 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.006278240190249708">
+<path d="M112.099,65.483 A64,64 0 0,1 111.784,66.6939 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.009809750297265163">
+<path d="M111.819,66.5644 A64,64 0 0,1 111.484,67.7696 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.014126040428061827">
+<path d="M111.521,67.6408 A64,64 0 0,1 111.164,68.8399 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.019227110582639723">
+<path d="M111.204,68.7118 A64,64 0 0,1 110.826,69.9045 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.02511296076099881">
+<path d="M110.868,69.7771 A64,64 0 0,1 110.469,70.9631 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03178359096313911">
+<path d="M110.513,70.8364 A64,64 0 0,1 110.094,72.0152 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03923900118906065">
+<path d="M110.14,71.8893 A64,64 0 0,1 109.701,73.0606 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.04747919143876337">
+<path d="M109.749,72.9355 A64,64 0 0,1 109.289,74.0991 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.05650416171224735">
+<path d="M109.34,73.9748 A64,64 0 0,1 108.86,75.1301 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.06631391200951249">
+<path d="M108.912,75.0068 A64,64 0 0,1 108.412,76.1535 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.07690844233055885">
+<path d="M108.467,76.0311 A64,64 0 0,1 107.947,77.169 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.08828775267538642">
+<path d="M108.004,77.0476 A64,64 0 0,1 107.464,78.1762 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.10045184304399524">
+<path d="M107.523,78.0558 A64,64 0 0,1 106.963,79.1748 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.11340071343638529">
+<path d="M107.024,79.0554 A64,64 0 0,1 106.446,80.1645 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1271343638525565">
+<path d="M106.509,80.0462 A64,64 0 0,1 105.911,81.145 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1416527942925089">
+<path d="M105.976,81.0278 A64,64 0 0,1 105.358,82.116 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1569560047562426">
+<path d="M105.426,82 A64,64 0 0,1 104.79,83.0773 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.17304399524375746">
+<path d="M104.859,82.9624 A64,64 0 0,1 104.204,84.0284 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.18991676575505348">
+<path d="M104.275,83.9148 A64,64 0 0,1 103.602,84.9692 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.20757431629013084">
+<path d="M103.675,84.8569 A64,64 0 0,1 102.983,85.8994 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2260166468489893">
+<path d="M103.058,85.7883 A64,64 0 0,1 102.349,86.8186 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.245243757431629">
+<path d="M102.426,86.7089 A64,64 0 0,1 101.698,87.7266 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.26525564803804996">
+<path d="M101.777,87.6183 A64,64 0 0,1 101.032,88.6231 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2860523186682521">
+<path d="M101.113,88.5162 A64,64 0 0,1 100.35,89.5079 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.3076337693222355">
+<path d="M100.433,89.4023 A64,64 0 0,1 99.6529,90.3806 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.33">
+<path d="M99.7373,90.2765 A64,64 0 0,1 98.9406,91.241 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.3076337693222355">
+<path d="M99.0268,91.1384 A64,64 0 0,1 98.2134,92.0888 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2860523186682521">
+<path d="M98.3014,91.9878 A64,64 0 0,1 97.4715,92.9239 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.26525564803804996">
+<path d="M97.5613,92.8244 A64,64 0 0,1 96.7151,93.7458 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.245243757431629">
+<path d="M96.8066,93.6479 A64,64 0 0,1 95.9445,94.5545 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2260166468489893">
+<path d="M96.0377,94.4581 A64,64 0 0,1 95.16,95.3495 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.20757431629013084">
+<path d="M95.2548,95.2548 A64,64 0 0,1 94.3616,96.1308 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.18991676575505348">
+<path d="M94.4581,96.0377 A64,64 0 0,1 93.5498,96.898 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.17304399524375746">
+<path d="M93.6479,96.8066 A64,64 0 0,1 92.7247,97.6509 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1569560047562426">
+<path d="M92.8244,97.5613 A64,64 0 0,1 91.8865,98.3892 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1416527942925089">
+<path d="M91.9878,98.3014 A64,64 0 0,1 91.0356,99.1129 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1271343638525565">
+<path d="M91.1384,99.0268 A64,64 0 0,1 90.1722,99.8216 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.11340071343638529">
+<path d="M90.2765,99.7373 A64,64 0 0,1 89.2966,100.515 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.10045184304399524">
+<path d="M89.4023,100.433 A64,64 0 0,1 88.409,101.193 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.08828775267538642">
+<path d="M88.5162,101.113 A64,64 0 0,1 87.5097,101.856 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.07690844233055885">
+<path d="M87.6183,101.777 A64,64 0 0,1 86.599,102.502 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.06631391200951249">
+<path d="M86.7089,102.426 A64,64 0 0,1 85.6771,103.133 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.05650416171224735">
+<path d="M85.7883,103.058 A64,64 0 0,1 84.7444,103.748 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.04747919143876337">
+<path d="M84.8569,103.675 A64,64 0 0,1 83.8011,104.346 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03923900118906065">
+<path d="M83.9148,104.275 A64,64 0 0,1 82.8475,104.928 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03178359096313911">
+<path d="M82.9624,104.859 A64,64 0 0,1 81.8838,105.493 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.02511296076099881">
+<path d="M82,105.426 A64,64 0 0,1 80.9105,106.041 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.019227110582639723">
+<path d="M81.0278,105.976 A64,64 0 0,1 79.9278,106.571 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.014126040428061827">
+<path d="M80.0462,106.509 A64,64 0 0,1 78.9359,107.085 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.009809750297265163">
+<path d="M79.0554,107.024 A64,64 0 0,1 77.9352,107.581 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.006278240190249708">
+<path d="M78.0558,107.523 A64,64 0 0,1 76.926,108.06 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0035315101070154567">
+<path d="M77.0476,108.004 A64,64 0 0,1 75.9086,108.521 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.001569560047562427">
+<path d="M76.0311,108.467 A64,64 0 0,1 74.8834,108.965 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0003923900118906055">
+<path d="M75.0068,108.912 A64,64 0 0,1 73.8505,109.39 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0">
+<path d="M-13.0277,38.8865 A64,64 0 0,1 -12.7984,37.6567 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0003923900118906055">
+<path d="M-12.8241,37.7882 A64,64 0 0,1 -12.5734,36.5626 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.001569560047562427">
+<path d="M-12.6014,36.6937 A64,64 0 0,1 -12.3294,35.4726 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0035315101070154567">
+<path d="M-12.3597,35.6031 A64,64 0 0,1 -12.0664,34.387 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.006278240190249708">
+<path d="M-12.0989,34.517 A64,64 0 0,1 -11.7844,33.3061 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.009809750297265163">
+<path d="M-11.8193,33.4356 A64,64 0 0,1 -11.4837,32.2304 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.014126040428061827">
+<path d="M-11.5207,32.3592 A64,64 0 0,1 -11.1642,31.1601 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.019227110582639723">
+<path d="M-11.2035,31.2882 A64,64 0 0,1 -10.8261,30.0955 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.02511296076099881">
+<path d="M-10.8676,30.2229 A64,64 0 0,1 -10.4694,29.0369 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03178359096313911">
+<path d="M-10.5132,29.1636 A64,64 0 0,1 -10.0944,27.9848 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03923900118906065">
+<path d="M-10.1403,28.1107 A64,64 0 0,1 -9.70098,26.9394 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.04747919143876337">
+<path d="M-9.74915,27.0645 A64,64 0 0,1 -9.28942,25.9009 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.05650416171224735">
+<path d="M-9.33977,26.0252 A64,64 0 0,1 -8.85981,24.8699 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.06631391200951249">
+<path d="M-8.91231,24.9932 A64,64 0 0,1 -8.41226,23.8465 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.07690844233055885">
+<path d="M-8.46691,23.9689 A64,64 0 0,1 -7.94692,22.831 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.08828775267538642">
+<path d="M-8.0037,22.9524 A64,64 0 0,1 -7.46393,21.8238 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.10045184304399524">
+<path d="M-7.52282,21.9442 A64,64 0 0,1 -6.96344,20.8252 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.11340071343638529">
+<path d="M-7.02442,20.9446 A64,64 0 0,1 -6.44559,19.8355 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1271343638525565">
+<path d="M-6.50865,19.9538 A64,64 0 0,1 -5.91055,18.855 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1416527942925089">
+<path d="M-5.97566,18.9722 A64,64 0 0,1 -5.35848,17.884 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1569560047562426">
+<path d="M-5.42563,18 A64,64 0 0,1 -4.78955,16.9227 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.17304399524375746">
+<path d="M-4.85871,17.0376 A64,64 0 0,1 -4.20393,15.9716 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.18991676575505348">
+<path d="M-4.27508,16.0852 A64,64 0 0,1 -3.60179,15.0308 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.20757431629013084">
+<path d="M-3.67492,15.1431 A64,64 0 0,1 -2.98333,14.1006 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2260166468489893">
+<path d="M-3.0584,14.2117 A64,64 0 0,1 -2.34873,13.1814 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.245243757431629">
+<path d="M-2.42573,13.2911 A64,64 0 0,1 -1.69819,12.2734 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.26525564803804996">
+<path d="M-1.77709,12.3817 A64,64 0 0,1 -1.03189,11.3769 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2860523186682521">
+<path d="M-1.11267,11.4838 A64,64 0 0,1 -0.350054,10.4921 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.3076337693222355">
+<path d="M-0.432688,10.5977 A64,64 0 0,1 0.347122,9.61941 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.33">
+<path d="M0.262658,9.72349 A64,64 0 0,1 1.05942,8.759 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.3076337693222355">
+<path d="M0.973156,8.86159 A64,64 0 0,1 1.78663,7.91115 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2860523186682521">
+<path d="M1.69859,8.01222 A64,64 0 0,1 2.52853,7.07612 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.26525564803804996">
+<path d="M2.43873,7.17564 A64,64 0 0,1 3.28488,6.25417 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.245243757431629">
+<path d="M3.19336,6.3521 A64,64 0 0,1 4.05547,5.44554 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.2260166468489893">
+<path d="M3.96225,5.54186 A64,64 0 0,1 4.84005,4.65048 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.20757431629013084">
+<path d="M4.74517,4.74517 A64,64 0 0,1 5.63838,3.86924 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.18991676575505348">
+<path d="M5.54186,3.96225 A64,64 0 0,1 6.45023,3.10205 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.17304399524375746">
+<path d="M6.3521,3.19336 A64,64 0 0,1 7.27535,2.34914 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1569560047562426">
+<path d="M7.17564,2.43873 A64,64 0 0,1 8.11348,1.61075 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1416527942925089">
+<path d="M8.01222,1.69859 A64,64 0 0,1 8.96436,0.887103 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.1271343638525565">
+<path d="M8.86159,0.973156 A64,64 0 0,1 9.82775,0.178413 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.11340071343638529">
+<path d="M9.72349,0.262658 A64,64 0 0,1 10.7034,-0.515102 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.10045184304399524">
+<path d="M10.5977,-0.432688 A64,64 0 0,1 11.591,-1.19323 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.08828775267538642">
+<path d="M11.4838,-1.11267 A64,64 0 0,1 12.4903,-1.85576 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.07690844233055885">
+<path d="M12.3817,-1.77709 A64,64 0 0,1 13.401,-2.5025 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.06631391200951249">
+<path d="M13.2911,-2.42573 A64,64 0 0,1 14.3229,-3.13324 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.05650416171224735">
+<path d="M14.2117,-3.0584 A64,64 0 0,1 15.2556,-3.7478 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.04747919143876337">
+<path d="M15.1431,-3.67492 A64,64 0 0,1 16.1989,-4.34599 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03923900118906065">
+<path d="M16.0852,-4.27508 A64,64 0 0,1 17.1525,-4.92762 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.03178359096313911">
+<path d="M17.0376,-4.85871 A64,64 0 0,1 18.1162,-5.49252 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.02511296076099881">
+<path d="M18,-5.42563 A64,64 0 0,1 19.0895,-6.04052 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.019227110582639723">
+<path d="M18.9722,-5.97566 A64,64 0 0,1 20.0722,-6.57145 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.014126040428061827">
+<path d="M19.9538,-6.50865 A64,64 0 0,1 21.0641,-7.08515 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.009809750297265163">
+<path d="M20.9446,-7.02442 A64,64 0 0,1 22.0648,-7.58145 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.006278240190249708">
+<path d="M21.9442,-7.52282 A64,64 0 0,1 23.074,-8.06022 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0035315101070154567">
+<path d="M22.9524,-8.0037 A64,64 0 0,1 24.0914,-8.5213 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.001569560047562427">
+<path d="M23.9689,-8.46691 A64,64 0 0,1 25.1166,-8.96456 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<g clip-path="url(#ring)">
+<g opacity="0.0003923900118906055">
+<path d="M24.9932,-8.91231 A64,64 0 0,1 26.1495,-9.38985 L50,50Z" fill="#ebdfd4" />
+</g>
+</g>
+<circle cx="50" cy="50" r="22.7" fill="#ff4e24" />
+<circle cx="50" cy="50" r="3.5" fill="#181719" />
+<g transform="rotate(42 50 50)">
+<path d="M45,1 H55 A2,2 0 0,1 57,3 V43 A2,2 0 0,1 55,45 H45 A2,2 0 0,1 43,43 V3 A2,2 0 0,1 45,1 Z" fill="#fff8e7" stroke="#14121a" stroke-width="1.45" />
+</g>
+</svg>

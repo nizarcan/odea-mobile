@@ -6,11 +6,50 @@
 
 package io.github.nizarcan.odea.domain.model.settings
 
+// Preferences store ordinals. Append new designs to preserve existing selections.
 enum class AppIconVariant(
-	val activityName: String,
-	val designer: String
+	val activityName: String
 ) {
-	Default("MainActivityDefault", designer = "Nizar Can"),
-	Inverted("MainActivityInverted", designer = "Nizar Can"),
-	Jam("MainActivityJam", designer = "Nizar Can")
+	Default("MainActivityDefault"),
+	Inverted("MainActivityInverted"),
+	Jam("MainActivityJam"),
+	Knurl("MainActivityKnurl"),
+	HiFi("MainActivityHiFi"),
+	Ember("MainActivityEmber"),
+	Brass("MainActivityBrass"),
+	Cobalt("MainActivityCobalt"),
+	Frost("MainActivityFrost"),
+	Neon("MainActivityNeon"),
+	Solar("MainActivitySolar"),
+	Gilt("MainActivityGilt"),
+	Papercut("MainActivityPapercut"),
+	Stitch("MainActivityStitch"),
+	Walnut("MainActivityWalnut"),
+	Fuzz("MainActivityFuzz"),
+	Mylar("MainActivityMylar"),
+	Confetti("MainActivityConfetti"),
+	Gummy("MainActivityGummy"),
+	Riso("MainActivityRiso"),
+	Arcade("MainActivityArcade"),
+	Pop("MainActivityPop"),
+	Spectrum("MainActivitySpectrum"),
+	Prism("MainActivityPrism"),
+	Kintsugi("MainActivityKintsugi"),
+	Pearl("MainActivityPearl"),
+	Magma("MainActivityMagma"),
+	Waveform("MainActivityWaveform"),
+	Vinyl("MainActivityVinyl"),
+	Matrix("MainActivityMatrix"),
+	Tuner("MainActivityTuner"),
+	Nightfall("MainActivityNightfall"),
+	Bookmark("MainActivityBookmark"),
+	Sunset("MainActivitySunset"),
+	Seigaiha("MainActivitySeigaiha"),
+	Bauhaus("MainActivityBauhaus"),
+	Fold("MainActivityFold"),
+	Coil("MainActivityCoil"),
+	Scanline("MainActivityScanline");
+
+	val displayName: String
+		get() = if (this == HiFi) "Hi-Fi" else name
 }

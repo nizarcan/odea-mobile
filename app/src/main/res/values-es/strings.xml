@@ -343,7 +343,6 @@
     <string name="title_track_info">Información de pista</string>
     <string name="subtitle_download_quality">Ajuste la calidad de la música descargada</string>
     <string name="subtitle_dynamic_theming">Ajuste dinámicamente los temas de álbum y artista en función de la portada</string>
-    <string name="subtitle_app_icon_designer">Diseñado por: %1$s</string>
     <string name="subtitle_local_network_denied">Necesita otorgar a Odea acceso a la red para que su servidor sea accesible.</string>
     <string name="option_artist_image_shape">Forma de la imagen de artista</string>
     <string name="option_sort_year">Año</string>
@@ -535,6 +534,5 @@
     <string name="info_duration_left">%1$s restantes</string>
     <string name="title_matrix_space">Espacio de Matrix</string>
     <string name="option_mini_player_progress_style_line">Línea</string>
-    <string name="notice_app_icon_changed">Ícono del app cambiado, ¡cerrandolo!</string>
     <string name="option_mini_player_progress_style_overlay">Superpuesto</string>
 </resources>

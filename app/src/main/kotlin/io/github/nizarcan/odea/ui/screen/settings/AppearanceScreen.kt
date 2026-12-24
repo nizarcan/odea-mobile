@@ -41,6 +41,7 @@ import io.github.nizarcan.odea.di.LocalNavStack
 import io.github.nizarcan.odea.di.LocalSizeClass
 import io.github.nizarcan.odea.domain.manager.session.PlaylistVisibility
 import io.github.nizarcan.odea.domain.manager.session.SessionManager
+import io.github.nizarcan.odea.domain.manager.ui.AppIconManager
 import io.github.nizarcan.odea.domain.model.settings.AnimationStyle
 import io.github.nizarcan.odea.domain.model.settings.MarqueeSpeed
 import io.github.nizarcan.odea.preferences.AccountPreferences
@@ -55,6 +56,8 @@ import io.github.nizarcan.odea.ui.screen.settings.component.SettingsGroup
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsGroupDefaults
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsSliderItem
 import io.github.nizarcan.odea.ui.screen.settings.component.SettingsToggleItem
+import io.github.nizarcan.odea.ui.screen.settings.dialog.AppIconPreview
+import io.github.nizarcan.odea.ui.screen.settings.dialog.AppIconSheet
 import io.github.nizarcan.odea.ui.screen.settings.dialog.ArtworkShapeDialog
 import io.github.nizarcan.odea.ui.screen.settings.dialog.GridSizeDialog
 import io.github.nizarcan.odea.ui.screen.settings.dialog.GridSizePreview
@@ -64,6 +67,7 @@ import java.util.Locale
 @Composable
 fun SettingsAppearanceScreen() {
 	val preferenceManager = koinInject<PreferenceManager>()
+	val appIconManager = koinInject<AppIconManager>()
 	val accountPreferences = koinInject<AccountPreferences>()
 	val sessionManager = koinInject<SessionManager>()
 	val playlistVisibility = koinInject<PlaylistVisibility>()
@@ -76,6 +80,7 @@ fun SettingsAppearanceScreen() {
 	val isCompact = sizeClass.widthSizeClass <= WindowWidthSizeClass.Compact
 	val hideBack = sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
 
+	var showAppIconSheet by rememberSaveable { mutableStateOf(false) }
 	var showArtworkShapeDialog by rememberSaveable { mutableStateOf(false) }
 	var showArtistImageShapeDialog by rememberSaveable { mutableStateOf(false) }
 	var showGridSizeDialog by rememberSaveable { mutableStateOf(false) }
@@ -154,11 +159,10 @@ fun SettingsAppearanceScreen() {
 							index = 3,
 							count = 4
 						),
-						onClick = dropUnlessResumed {
-							backStack.add(Screen.Settings.AppIcon)
-						},
+						onClick = { showAppIconSheet = true },
 						content = { Text(stringResource(R.string.option_choose_app_icon)) },
-						supportingContent = { Text(preferenceManager.appIconVariant.name) }
+						supportingContent = { Text(preferenceManager.appIconVariant.displayName) },
+						trailingContent = { AppIconPreview(preferenceManager.appIconVariant, 48.dp) }
 					)
 				}
 
@@ -287,6 +291,13 @@ fun SettingsAppearanceScreen() {
 		}
 	}
 
+	if (showAppIconSheet) {
+		AppIconSheet(
+			current = preferenceManager.appIconVariant,
+			onDismissRequest = { showAppIconSheet = false },
+			onApply = appIconManager::setVariant
+		)
+	}
 	ArtworkShapeDialog(
 		title = { Text(stringResource(R.string.option_artwork_shape)) },
 		selection = preferenceManager.coverArtShape,

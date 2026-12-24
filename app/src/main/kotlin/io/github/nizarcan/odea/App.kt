@@ -126,7 +126,6 @@ import io.github.nizarcan.odea.ui.screen.settings.BottomBarScreen
 import io.github.nizarcan.odea.ui.screen.settings.FontsScreen
 import io.github.nizarcan.odea.ui.screen.settings.SettingsAboutScreen
 import io.github.nizarcan.odea.ui.screen.settings.SettingsAlternativeAddressesScreen
-import io.github.nizarcan.odea.ui.screen.settings.SettingsAppIconScreen
 import io.github.nizarcan.odea.ui.screen.settings.SettingsAppearanceScreen
 import io.github.nizarcan.odea.ui.screen.settings.SettingsConnectionOptionsScreen
 import io.github.nizarcan.odea.ui.screen.settings.SettingsCustomHeadersScreen
@@ -535,9 +534,6 @@ private fun entryProvider(
 		}
 		entry<Screen.Settings.Logs> {
 			SettingsLogsScreen()
-		}
-		entry<Screen.Settings.AppIcon>(metadata = detailPane("settings")) {
-			SettingsAppIconScreen()
 		}
 		entry<Screen.Settings.Equalizer> {
 			SettingsEqualizerScreen()

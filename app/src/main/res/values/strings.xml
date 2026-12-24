@@ -134,7 +134,6 @@
 	<string name="subtitle_streaming_quality">Adjust the quality of streamed music</string>
 	<string name="subtitle_download_quality">Adjust the quality of downloaded music</string>
 	<string name="subtitle_dynamic_theming">Dynamically theme the album and artist view based on the cover art</string>
-	<string name="subtitle_app_icon_designer">Designed by: %1$s</string>
 	<string name="subtitle_local_network_denied">You need to grant Odea access to your local network in order for your server to be reachable.</string>
 	<string name="subtitle_notifications_denied">You need to grant Odea notification permissions to receive download and sync notifications.</string>
 	<string name="subtitle_equalizer">Tune &amp; enhance audio</string>
@@ -350,6 +349,8 @@
 	<string name="action_delete">Delete</string>
 	<string name="action_edit">Edit</string>
 	<string name="action_cancel">Cancel</string>
+	<string name="action_apply">Apply</string>
+	<string name="action_close">Close</string>
 	<string name="action_refresh">Refresh</string>
 	<string name="action_restart">Restart</string>
 	<string name="action_share">Share</string>
@@ -456,7 +457,6 @@
 	<string name="notice_local_network_denied">Permission denied</string>
 	<string name="notice_notifications_denied">Permission denied</string>
 	<string name="notice_link_confirmation">This link is taking you to the following website:</string>
-	<string name="notice_app_icon_changed">App icon changed, closing app!</string>
 	<string name="notice_syncing_library">Syncing library…</string>
 	<string name="notice_cleared_queue">Cleared queue.</string>
 
@@ -534,7 +534,7 @@
 	<string name="info_repeat_off">Repeat off</string>
 	<string name="info_repeat_one">Repeat one</string>
 	<string name="info_repeat_all">Repeat all</string>
-	<string name="info_app_icon">Changing the app icon will close Odea as Android requires this. Some icons may look identical on your home screen if your launcher dynamically theme the icons.</string>
+	<string name="info_app_icon">Your home screen may take a moment to refresh. Themed icons use the monochrome logo.</string>
 	<string name="info_equalizer_unsupported">Your device does not support this feature.</string>
 	<string name="info_equalizer_mode_not_builtin">Please adjust the external equalizer using its dedicated app.</string>
 	<string name="info_lyric_provider_disclaimer">Enabling LRCLIB and/or LyricsPlus will make requests to external and unaffiliated web services.</string>

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odea · Icon studies</title>
+<style>
+  * { box-sizing: border-box }
+  :root {
+    color-scheme: dark;
+    --paper: #161615; --ink: #faf9f5; --muted: #afafa9; --line: #383835;
+    --panel: #252523; --active: #41413d; --accent: #ff8657; --radius: 22.5%;
+  }
+  :root.light {
+    color-scheme: light;
+    --paper: #f6f5f1; --ink: #202220; --muted: #62635d; --line: #d9d9d2;
+    --panel: #e9e8e3; --active: #fff; --accent: #bf3705;
+  }
+  :root.round { --radius: 50% }
+  [hidden] { display: none !important }
+  body {
+    max-width: 1250px; padding: 0 clamp(16px, 4vw, 52px) 5rem; margin: auto;
+    background: var(--paper); color: var(--ink); font: 15px/1.45 system-ui, sans-serif;
+  }
+  button {
+    border: 0; color: inherit; font: inherit; font-weight: 550; background: none;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    gap: 7px; padding: 0 12px; border-radius: 24px; min-height: 36px;
+  }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+  button:hover { color: var(--accent) }
+  svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+  .row { display: flex; align-items: center; gap: 10px }
+  .spaced { justify-content: space-between }
+  header { padding: 36px 0 18px }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.045em }
+  h1 svg { width: 1.35em; height: 1.35em; stroke: none; border-radius: 24%; margin-right: 3px }
+  h1 span { font-weight: 420; color: var(--muted) }
+  p { color: var(--muted); margin-top: 12px }
+  #theme, .circle { background: var(--panel); width: 40px; height: 40px; padding: 0 }
+  .light #sun, :root:not(.light) #moon { display: none }
+  nav {
+    position: sticky; top: 0; z-index: 1; padding: 12px 0 18px; background: var(--paper);
+    flex-wrap: wrap; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .switch { display: inline-flex; background: var(--panel); padding: 3px; border-radius: 28px; color: var(--muted) }
+  .switch [aria-pressed=true] { background: var(--active); color: var(--ink); box-shadow: 0 1px 4px #0001 }
+  .count, .number { font-variant-numeric: tabular-nums }
+  .count { font-size: 12px; color: var(--muted) }
+  #total:not(:empty) { color: var(--accent) }
+  #size { color: var(--muted); border: 1px solid var(--line); min-height: 42px }
+  #size[aria-pressed=true] { color: var(--accent); border-color: currentColor }
+  #picks { width: 100%; padding-top: 5px; gap: 14px }
+  #ids { color: var(--muted); user-select: all; font-variant-numeric: tabular-nums; line-height: 1.6 }
+  #copy { flex: none; color: var(--paper); background: var(--ink); font-size: 13px }
+  #copy:hover { background: var(--accent) }
+  main {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(18px, 3vw, 40px); margin-top: clamp(24px, 3.4vw, 44px);
+  }
+  article { min-width: 0 }
+  .preview { display: flex; width: 100%; padding: 0; border-radius: var(--radius) }
+  img { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius) }
+  .preview:hover img { outline: 2px solid var(--muted); outline-offset: 4px }
+  .caption { margin-top: 8px; gap: 4px; font-size: 14px; font-weight: 540; letter-spacing: -.02em }
+  .number { font-size: 12px; color: var(--muted); margin-right: 7px; letter-spacing: 0 }
+  .heart { padding: 0; flex: 0 0 36px; color: var(--muted); margin-right: -6px }
+  .heart[aria-pressed=true], .heart:hover { color: var(--accent) }
+  .heart[aria-pressed=true] svg { fill: currentColor }
+  main.small { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 24px 12px }
+  .small img { width: 48px }
+  .small .caption { justify-content: center; margin-top: 2px }
+  .small .name { display: none }
+  #empty { padding-top: 40px; text-align: center }
+  dialog {
+    width: min(94vw, 510px); padding: 20px; border-radius: 28px;
+    color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  }
+  dialog::backdrop { background: #070706bd; backdrop-filter: blur(10px) }
+  body:has(dialog[open]) { overflow: hidden }
+  h2 { font-size: 22px; letter-spacing: -.035em }
+  h2 .number { font-size: 16px; color: var(--accent) }
+  #detail { width: min(100%, 48vh); margin: 20px auto }
+  #note { margin: 0 0 20px; text-align: center; font-size: 14px }
+  .sample { width: 78px; height: 74px; border-radius: 16px; display: grid; place-items: center }
+  .sample img { width: 48px }
+  .sample:first-child { background: #f6f5f1 }
+  .sample:last-child { background: #292a2b }
+  @media (max-width: 1030px) { main { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+  @media (max-width: 700px) { main { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+  @media (max-width: 560px) {
+    header { padding: 22px 0 6px }
+    main { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .controls { width: 100%; justify-content: space-between }
+    nav { gap: 8px !important; padding-bottom: 12px }
+    nav button { padding: 0 10px; min-height: 32px }
+    #size { min-height: 38px }
+    .sample { width: 60px; height: 60px }
+    .caption { font-size: 13px }
+    .number { margin-right: 4px }
+  }
+</style>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="heart" viewBox="0 0 24 24">
+    <path d="M12 21 3.6 12.6C-2 6.8 6.1-.8 12 5.7 17.9-.8 26 6.8 20.4 12.6Z"/>
+  </symbol>
+</svg>
+<header>
+  <div class="row spaced">
+    <h1 class="row">
+      <svg viewBox="-18.5 -18.5 137 137" aria-hidden="true">
+        <rect x="-19" y="-19" width="138" height="138" fill="#ff531e"/>
+        <g transform="rotate(42 50 50)">
+          <path fill="#202220" d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"/>
+          <rect x="43" y="1" width="14" height="44" rx="2" fill="#faf9f5"/>
+        </g>
+      </svg>
+      Odea <span>Icon studies</span>
+    </h1>
+    <button id="theme" title="Switch background" aria-label="Light background" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <g id="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+        <path id="moon" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>
+      </svg>
+    </button>
+  </div>
+  <p>Open an icon for a closer look. Tap the hearts to shortlist your favorites.</p>
+</header>
+<nav class="row spaced" aria-label="Gallery controls">
+  <div class="switch">
+    <button id="all" aria-pressed="true">All <span class="count">36</span></button>
+    <button id="favorites" aria-pressed="false">Shortlist <span class="count" id="total"></span></button>
+  </div>
+  <div class="row controls">
+    <button id="size" aria-pressed="false" title="Preview at 48 pixels">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
+      48 px
+    </button>
+    <div class="switch">
+      <button id="square" aria-pressed="true">Rounded</button>
+      <button id="round" aria-pressed="false">Circle</button>
+    </div>
+  </div>
+  <div id="picks" class="row spaced" hidden>
+    <span id="ids" aria-live="polite"></span><button id="copy">Copy IDs</button>
+  </div>
+</nav>
+<main></main>
+<p id="empty" hidden>Choose a heart in All to add an icon here.</p>
+<dialog aria-labelledby="title">
+  <div class="row spaced">
+    <h2 id="title"></h2>
+    <div class="row">
+      <button class="heart" aria-label="Shortlist this design"><svg aria-hidden="true"><use href="#heart"/></svg></button>
+      <button class="circle" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <img id="detail" alt="">
+  <p id="note"></p>
+  <div class="row spaced">
+    <button class="circle" id="prev" aria-label="Previous icon"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+    <div class="row" aria-label="48 pixel previews">
+      <div class="sample"><img alt=""></div><div class="sample"><img alt=""></div>
+    </div>
+    <button class="circle" id="next" aria-label="Next icon"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+</dialog>
+<script>
+const designs = [
+  ["Knurl", "Textured black rubber and ivory on safety orange."],
+  ["Hi-Fi", "Brushed aluminum, a lacquered knob and fine dial markings."],
+  ["Ember", "Amber backlighting around a piano-black dial."],
+  ["Brass", "Satin brass and cream against racing green."],
+  ["Cobalt", "Blue glass with a hot pink light bar."],
+  ["Frost", "Frosted aqua glass with a translucent orange needle."],
+  ["Neon", "Violet neon with a white-hot center."],
+  ["Solar", "Tangerine glass lit from the side."],
+  ["Gilt", "Gold foil pressed into a burgundy leather cover."],
+  ["Papercut", "Layers of navy paper cut away beneath a red tab."],
+  ["Stitch", "Dense blue embroidery on mustard canvas."],
+  ["Walnut", "Maple and ebony inlaid in walnut."],
+  ["Fuzz", "Butter-yellow plush with a glossy pink switch."],
+  ["Mylar", "An inflated silver ring with a yellow foil needle."],
+  ["Confetti", "Hand-shaped clay with flecks of color."],
+  ["Gummy", "A translucent sugar-dusted candy dial."],
+  ["Riso", "A two-ink print with a slightly offset vermilion layer."],
+  ["Arcade", "Stepped pixel edges and a starry eight-bit sky."],
+  ["Pop", "Comic-book highlights, hatching and halftone dots."],
+  ["Spectrum", "Concentric bands in a 1970s print palette."],
+  ["Prism", "Mirror chrome with spectral reflections and a lime accent."],
+  ["Kintsugi", "Ivory porcelain repaired with fine seams of gold."],
+  ["Pearl", "Iridescent nacre paired with rose gold."],
+  ["Magma", "Molten orange light through volcanic rock."],
+  ["Waveform", "An audio waveform wrapped around the dial."],
+  ["Vinyl", "Record grooves, an orange label and a needle drop."],
+  ["Matrix", "A green phosphor dot display with a luminous needle."],
+  ["Tuner", "A precision scale printed inside the dial."],
+  ["Nightfall", "A window onto a mountain landscape at bedtime."],
+  ["Bookmark", "Page edges and a notched ribbon marking your place."],
+  ["Sunset", "A striped horizon that fades from lemon to berry."],
+  ["Seigaiha", "An indigo Japanese wave pattern on warm paper."],
+  ["Bauhaus", "Primary colors divided into four geometric sections."],
+  ["Fold", "A continuous ribbon folded into three planes."],
+  ["Coil", "Overlapping wire loops on electric blue."],
+  ["Scanline", "The dial dissolves into horizontal scan lines."]
+].map(([name, note], i) => {
+  const id = String(i + 1).padStart(2, "0");
+  return {id, name, note, src: `art/${id}.${i < 24 ? "webp" : "svg"}`};
+});
+const $ = selector => document.querySelector(selector);
+const grid = $("main"), modal = $("dialog"), root = document.documentElement;
+const key = "odea.icon-study.v1";
+const selected = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || "[]");
+  for (const {id} of designs) if (saved.includes(id)) selected.add(id);
+} catch {}
+let onlyPicks = false, current, sequence;
+const press = (selector, on) => $(selector).setAttribute("aria-pressed", on);
+const visible = () => designs.filter(d => !onlyPicks || selected.has(d.id));
+const label = d => `<span class="number">${d.id}</span><span class="name">${d.name}</span>`;
+
+for (const d of designs) {
+  const card = document.createElement("article");
+  card.innerHTML = `
+    <button class="preview" aria-label="Inspect ${d.id} ${d.name}"><img src="${d.src}" alt=""></button>
+    <div class="caption row spaced">
+      <span>${label(d)}</span>
+      <button class="heart" aria-label="Shortlist ${d.name}"><svg aria-hidden="true"><use href="#heart"/></svg></button>
+    </div>`;
+  card.querySelector(".preview").onclick = () => {
+    sequence = visible();
+    inspect(d);
+    modal.showModal();
+  };
+  d.card = card;
+  d.heart = card.querySelector(".heart");
+  d.heart.onclick = () => toggle(d);
+  grid.append(card);
+}
+function update() {
+  for (const d of designs) {
+    d.card.hidden = onlyPicks && !selected.has(d.id);
+    d.heart.setAttribute("aria-pressed", selected.has(d.id));
+  }
+  press("#all", !onlyPicks);
+  press("#favorites", onlyPicks);
+  $("#total").textContent = selected.size || "";
+  $("#picks").hidden = !selected.size;
+  $("#empty").hidden = !onlyPicks || selected.size > 0;
+  $("#ids").textContent = [...selected].sort().join(", ");
+  $("#copy").textContent = "Copy IDs";
+  if (current) press("dialog .heart", selected.has(current.id));
+}
+function toggle(d) {
+  if (selected.has(d.id)) selected.delete(d.id);
+  else selected.add(d.id);
+  try { localStorage.setItem(key, JSON.stringify([...selected])); } catch {}
+  update();
+}
+function inspect(d) {
+  current = d;
+  $("#title").innerHTML = label(d);
+  $("#note").textContent = d.note;
+  for (const img of modal.querySelectorAll("img")) img.src = d.src;
+  press("dialog .heart", selected.has(d.id));
+  $("#prev").disabled = $("#next").disabled = sequence.length === 1;
+}
+function step(direction) {
+  inspect(sequence[(sequence.indexOf(current) + direction + sequence.length) % sequence.length]);
+}
+$("#prev").onclick = () => step(-1);
+$("#next").onclick = () => step(1);
+$("#close").onclick = () => modal.close();
+$("dialog .heart").onclick = () => toggle(current);
+modal.onkeydown = event => {
+  if (event.key === "ArrowLeft") step(-1);
+  if (event.key === "ArrowRight") step(1);
+};
+modal.onclick = event => {
+  if (event.target !== modal) return;
+  const box = modal.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right ||
+      event.clientY < box.top || event.clientY > box.bottom) modal.close();
+};
+function filter(picks) {
+  onlyPicks = picks;
+  update();
+  window.scrollTo(0, 0);
+}
+function shape(round) {
+  root.classList.toggle("round", round);
+  press("#round", round);
+  press("#square", !round);
+}
+$("#all").onclick = () => filter(false);
+$("#favorites").onclick = () => filter(true);
+$("#round").onclick = () => shape(true);
+$("#square").onclick = () => shape(false);
+$("#theme").onclick = () => press("#theme", root.classList.toggle("light"));
+$("#size").onclick = () => press("#size", grid.classList.toggle("small"));
+$("#copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("#ids").textContent);
+    $("#copy").textContent = "Copied";
+  } catch {
+    window.getSelection().selectAllChildren($("#ids"));
+    $("#copy").textContent = "IDs selected";
+  }
+};
+update();
+</script>
+</html>

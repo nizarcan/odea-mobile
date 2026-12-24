@@ -77,7 +77,6 @@
     <string name="subtitle_streaming_quality">Ajusteu la qualitat de reproducció de la música en línia</string>
     <string name="subtitle_download_quality">Ajusteu la qualitat de la música descarregada</string>
     <string name="subtitle_dynamic_theming">Ajusteu dinàmicament el tema de l\'àlbum i l\'artista en funció de la portada</string>
-    <string name="subtitle_app_icon_designer">Dissenyat per: %1$s</string>
     <string name="subtitle_local_network_denied">Heu de donar accés a Odea a la vostra xarxa local per tal que el vostre servidor sigui accessible.</string>
     <string name="option_off">Desactivat</string>
     <string name="option_now_playing_background_style">Estil de fons</string>
@@ -501,7 +500,6 @@
     <string name="notice_deleted_downloads">Descàrregues eliminades.</string>
     <string name="notice_image_saved">Imatge desada.</string>
     <string name="notice_notifications_denied">Permís denegat</string>
-    <string name="notice_app_icon_changed">Icona canviada, tancant l\'app!</string>
     <string name="info_total_plays">Total de reproduccions</string>
     <string name="info_total_listening_time">Temps total d\'escolta</string>
     <string name="info_listening_stats_ratio">%1$s%% del temps total d\'escolta</string>

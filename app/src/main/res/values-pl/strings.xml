@@ -80,7 +80,6 @@
 	<string name="subtitle_streaming_quality">Zmienia jakość streamowanej muzyki</string>
 	<string name="subtitle_download_quality">Zmienia jakość pobranej muzyki</string>
 	<string name="subtitle_dynamic_theming">Dynamicznie zmień motyw widoku albumu i artysty w oparciu o okładkę</string>
-	<string name="subtitle_app_icon_designer">Projekt: %1$s</string>
 	<string name="subtitle_local_network_denied">Musisz nadać Odea uprawnienia do swojej lokalnej sieci, by móc się komunikować z serwerem.</string>
 	<string name="option_off">Wyłącz</string>
 	<string name="option_now_playing_background_style">Styl tła</string>

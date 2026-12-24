@@ -356,7 +356,6 @@
     <string name="title_track_info">Informations sur la piste</string>
     <string name="subtitle_download_quality">Ajuster la qualité des morceaux téléchargés</string>
     <string name="subtitle_dynamic_theming">Thème dynamique pour l\'affichage des albums et des artistes, en fonction de l\'illustration de couverture</string>
-    <string name="subtitle_app_icon_designer">Conçu par : %1$s</string>
     <string name="subtitle_local_network_denied">Vous devez autoriser Odea à accéder à votre réseau local pour que votre serveur soit accessible.</string>
     <string name="option_sort_year">Année</string>
     <string name="option_choose_app_icon">Icône de l\'application</string>
@@ -533,7 +532,6 @@
     <string name="action_edit_api_key">Modifier la clé API %1$s</string>
     <string name="option_mini_player_progress_style_line">Ligne</string>
     <string name="option_mini_player_progress_style_overlay">Superposé</string>
-    <string name="notice_app_icon_changed">Changement de l\'icône de l\'application, fermeture de l\'application !</string>
     <string name="title_storage_usage">Utilisation de l\'espace de stockage</string>
     <string name="title_wiki">Wiki</string>
     <string name="title_authentication_method">Méthode d\'authentification</string>

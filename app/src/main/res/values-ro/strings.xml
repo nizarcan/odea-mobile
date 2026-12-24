@@ -83,7 +83,6 @@
 	<string name="subtitle_streaming_quality">Ajustați calitatea muzicii redate în streaming</string>
 	<string name="subtitle_download_quality">Ajustați calitatea muzicii descărcate</string>
 	<string name="subtitle_dynamic_theming">Tematizați dinamic vederile albumului și ale artistului pe baza copertii</string>
-	<string name="subtitle_app_icon_designer">Conceput de: %1$s</string>
 	<string name="subtitle_local_network_denied">Trebuie să acordați Odea acces la rețeaua locală pentru ca serverul dumneavoastră să fie accesibil.</string>
 	<string name="subtitle_configure_lyric_providers">Schimbați de unde sunt preluate versurile</string>
 	<string name="option_off">Dezactivat</string>

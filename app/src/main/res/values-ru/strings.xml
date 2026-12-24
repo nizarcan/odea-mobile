@@ -343,7 +343,6 @@
     <string name="title_track_info">Информация о треке</string>
     <string name="subtitle_download_quality">Настроить качество скачиваемой музыки</string>
     <string name="subtitle_dynamic_theming">Динамическое оформление страниц альбомов и исполнителей на основе обложек</string>
-    <string name="subtitle_app_icon_designer">Дизайнер: %1$s</string>
     <string name="subtitle_local_network_denied">Вам необходимо предоставить Odea доступ к вашей локальной сети, чтобы ваш сервер был доступен.</string>
     <string name="option_artist_image_shape">Форма изображения исполнителя</string>
     <string name="option_choose_app_icon">Иконка приложения</string>
@@ -544,7 +543,6 @@
     <string name="title_integrations">Интеграции</string>
     <string name="action_edit_api_key">Редактировать ключ API %1$s</string>
     <string name="title_matrix_space">Пространство Matrix</string>
-    <string name="notice_app_icon_changed">Иконка приложения изменена, приложение закрывается!</string>
     <string name="option_mini_player_progress_style_line">Линия</string>
     <string name="option_mini_player_progress_style_overlay">Накладной</string>
     <string name="title_storage_usage">Использование хранилища</string>

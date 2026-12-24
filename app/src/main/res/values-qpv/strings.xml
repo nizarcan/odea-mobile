@@ -163,7 +163,6 @@
     <string name="action_search_history">dannen sugha</string>
     <string name="subtitle_offline_mode">kawari ka tiid dvaibma zol bruk tropos fu tsunagenanai. mus kini au raz auki dvaibma</string>
     <string name="subtitle_dynamic_theming">kawari setropos fu livre au liidjin grunn livreriso</string>
-    <string name="subtitle_app_icon_designer">tropos mahena per: %1$s</string>
     <string name="subtitle_local_network_denied">du mus laki Odea na bruk rjetnen fu du, na ke deki tsunaga mit server fu du.</string>
     <string name="subtitle_notifications_denied">du mus laki Odea na se ping fu du, na sada ping fu liidhuske au liidtola.</string>
     <string name="subtitle_equalizer">herazma mahelena</string>

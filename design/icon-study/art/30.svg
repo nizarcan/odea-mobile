@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18.5 -18.5 137 137" width="1024" height="1024">
+<defs>
+<clipPath id="ring">
+<path transform="rotate(42 50 50)" d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"/>
+</clipPath>
+<clipPath id="hole">
+<circle cx="50" cy="50" r="26.3" fill="white" />
+</clipPath>
+</defs>
+<rect x="-22" y="-22" width="144" height="144" fill="#144842" />
+<g transform="rotate(42 50 50)">
+<path d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z" fill="#fff2cd" />
+</g>
+<g clip-path="url(#ring)">
+<path d="M76.9638,36.8489 A30,30 0 1,1 60.2606,21.8092" fill="none" stroke="#c7a776" stroke-width="0.68" />
+</g>
+<g clip-path="url(#ring)">
+<path d="M80.559,35.0954 A34,34 0 1,1 61.6287,18.0505" fill="none" stroke="#c7a776" stroke-width="0.68" />
+</g>
+<g clip-path="url(#ring)">
+<path d="M84.1542,33.3419 A38,38 0 1,1 62.9968,14.2917" fill="none" stroke="#c7a776" stroke-width="0.68" />
+</g>
+<g clip-path="url(#ring)">
+<path d="M87.7493,31.5884 A42,42 0 1,1 64.3648,10.5329" fill="none" stroke="#c7a776" stroke-width="0.68" />
+</g>
+<g transform="rotate(42 50 50)">
+<path d="M43 47V3Q43 1 45 1H55Q57 1 57 3V47L50 40Z" fill="#ff5437" />
+</g>
+</svg>

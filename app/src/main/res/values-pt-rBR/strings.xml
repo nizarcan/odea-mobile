@@ -390,7 +390,6 @@
     <string name="notice_play_next">Será reproduzido a seguir.</string>
     <string name="notice_restart_required">Reiniciar agora para aplicar esta alteração?</string>
     <string name="option_sort_year">Ano</string>
-    <string name="subtitle_app_icon_designer">Feito por: %1$s</string>
     <string name="option_palette_specification">Especificação da paleta</string>
     <string name="action_clear_queue">Limpar fila</string>
     <string name="action_reset">Resetar</string>

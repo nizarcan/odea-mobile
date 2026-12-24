@@ -259,10 +259,6 @@ sealed interface Screen : NavKey {
 
 		@Immutable
 		@Serializable
-		data object AppIcon : Settings
-
-		@Immutable
-		@Serializable
 		data object Equalizer : Settings
 	}
 }
