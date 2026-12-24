@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18.5 -18.5 137 137" width="1024" height="1024">
+  <defs>
+    <linearGradient id="paper" x2="0.35" y2="1">
+      <stop stop-color="#215fbd"/>
+      <stop offset="1" stop-color="#103d91"/>
+    </linearGradient>
+    <pattern id="grid" patternUnits="userSpaceOnUse" x="4" y="4" width="11.5" height="11.5">
+      <path d="M5.75 0v11.5 M0 5.75h11.5" stroke="#c4eaff" stroke-width=".5" opacity=".24"/>
+    </pattern>
+  </defs>
+  <rect x="-19" y="-19" width="138" height="138" fill="url(#paper)"/>
+  <rect x="-19" y="-19" width="138" height="138" fill="url(#grid)"/>
+  <g transform="rotate(42 50 50)">
+    <path d="M38,5.6 A46,46 0 1,0 62,5.6 V26.95 A26,26 0 1,1 38,26.95 Z"
+          fill="#a7dbff" fill-opacity=".32" stroke="#e1f3ff" stroke-width="2.4" stroke-linejoin="round"/>
+    <rect x="43" y="1" width="14" height="44" rx="2" fill="#f5fdff"/>
+  </g>
+</svg>

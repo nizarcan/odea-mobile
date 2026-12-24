@@ -32,6 +32,14 @@ class LauncherIconTest {
 			listOf(AppIconVariant.Default, AppIconVariant.Inverted, AppIconVariant.Jam),
 			AppIconVariant.entries.take(3)
 		)
+		assertEquals(39, AppIconVariant.Blueprint.ordinal)
+	}
+
+	@Test
+	fun pickerShowsBlueprintThirdAndKeepsOtherIconsInOrder() {
+		val order = AppIconVariant.displayOrder
+		assertEquals(AppIconVariant.Blueprint, order[2])
+		assertEquals(AppIconVariant.entries - AppIconVariant.Blueprint, order - AppIconVariant.Blueprint)
 	}
 
 	@Test
@@ -98,7 +106,7 @@ class LauncherIconTest {
 				assertIconDrawable(variant, activity.icon)
 			}
 
-			assertEquals(39, previews.size)
+			assertEquals(AppIconVariant.entries.size, previews.size)
 		} finally {
 			instrumentation.runOnMainSync { icons.setVariant(original) }
 		}

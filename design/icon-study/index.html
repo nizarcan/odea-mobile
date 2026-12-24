@@ -128,7 +128,7 @@
 </header>
 <nav class="row spaced" aria-label="Gallery controls">
   <div class="switch">
-    <button id="all" aria-pressed="true">All <span class="count">36</span></button>
+    <button id="all" aria-pressed="true">All <span class="count"></span></button>
     <button id="favorites" aria-pressed="false">Shortlist <span class="count" id="total"></span></button>
   </div>
   <div class="row controls">
@@ -202,13 +202,15 @@ const designs = [
   ["Bauhaus", "Primary colors divided into four geometric sections."],
   ["Fold", "A continuous ribbon folded into three planes."],
   ["Coil", "Overlapping wire loops on electric blue."],
-  ["Scanline", "The dial dissolves into horizontal scan lines."]
+  ["Scanline", "The dial dissolves into horizontal scan lines."],
+  ["Blueprint", "A pale blue dial outlined in white over a faint grid."]
 ].map(([name, note], i) => {
   const id = String(i + 1).padStart(2, "0");
   return {id, name, note, src: `art/${id}.${i < 24 ? "webp" : "svg"}`};
 });
 const $ = selector => document.querySelector(selector);
 const grid = $("main"), modal = $("dialog"), root = document.documentElement;
+$("#all .count").textContent = designs.length;
 const key = "odea.icon-study.v1";
 const selected = new Set();
 try {

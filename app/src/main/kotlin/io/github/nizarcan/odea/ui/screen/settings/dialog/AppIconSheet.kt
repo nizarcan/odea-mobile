@@ -123,7 +123,7 @@ internal fun AppIconSheet(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				verticalArrangement = Arrangement.spacedBy(8.dp)
 			) {
-				items(AppIconVariant.entries, key = { it.activityName }) { variant ->
+				items(AppIconVariant.displayOrder, key = { it.activityName }) { variant ->
 					Tile(
 						variant = variant,
 						selected = variant == selected,

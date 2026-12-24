@@ -5,7 +5,7 @@
 #     "resvg-py>=0.6",
 # ]
 # ///
-"""Export the 36 icon studies to launcher resources.
+"""Export the icon studies to launcher resources.
 
 Usage:
     uv run design/icon-study/export_launcher_icons.py
@@ -61,6 +61,7 @@ ICONS = [
     ("34", "fold"),
     ("35", "coil"),
     ("36", "scanline"),
+    ("37", "blueprint"),
 ]
 
 ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>

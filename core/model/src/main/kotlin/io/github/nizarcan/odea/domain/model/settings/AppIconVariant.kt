@@ -48,8 +48,16 @@ enum class AppIconVariant(
 	Bauhaus("MainActivityBauhaus"),
 	Fold("MainActivityFold"),
 	Coil("MainActivityCoil"),
-	Scanline("MainActivityScanline");
+	Scanline("MainActivityScanline"),
+	Blueprint("MainActivityBlueprint");
 
 	val displayName: String
 		get() = if (this == HiFi) "Hi-Fi" else name
+
+	companion object {
+		val displayOrder = buildList {
+			addAll(entries - Blueprint)
+			add(2, Blueprint)
+		}
+	}
 }
