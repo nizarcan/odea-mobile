@@ -1,0 +1,5 @@
+Artists on the home page are now sorted by recently played. The artist list has the same option in its sort menu.
+
+New app icon: Blueprint, a pale blue dial outlined in white over a faint grid. Find it in Settings, Appearance, Application icon.
+
+Automatic updates no longer ask for confirmation every time on Android 12 and later.
