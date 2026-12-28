@@ -37,6 +37,7 @@ fun ArtistListScreenSortButton(
 	val entries = remember {
 		persistentListOf(
 			DomainArtistListType.AlphabeticalByName,
+			DomainArtistListType.Recent,
 			DomainArtistListType.Random
 		)
 	}
@@ -66,6 +67,7 @@ fun ArtistListScreenSortButton(
 				stringResource(
 					when (it) {
 						DomainArtistListType.AlphabeticalByName -> R.string.option_sort_alphabetical_by_name
+						DomainArtistListType.Recent -> R.string.option_sort_recent
 						DomainArtistListType.Random -> R.string.option_sort_random
 					}
 				)

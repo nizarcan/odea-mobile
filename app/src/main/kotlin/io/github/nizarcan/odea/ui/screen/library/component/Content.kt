@@ -33,6 +33,7 @@ import io.github.nizarcan.odea.di.LocalNavStack
 import io.github.nizarcan.odea.domain.model.DomainAlbum
 import io.github.nizarcan.odea.domain.model.DomainAlbumListType
 import io.github.nizarcan.odea.domain.model.DomainArtist
+import io.github.nizarcan.odea.domain.model.DomainArtistListType
 import io.github.nizarcan.odea.domain.model.DomainGenre
 import io.github.nizarcan.odea.domain.model.DomainPlaylist
 import io.github.nizarcan.odea.ui.component.layout.horizontalSection
@@ -170,7 +171,7 @@ fun LibraryScreenContent(
 
 		horizontalSection(
 			title = R.string.title_artists,
-			destination = Screen.ArtistList(true),
+			destination = Screen.ArtistList(true, DomainArtistListType.Recent),
 			state = artistsState,
 			seeAll = true
 		) { artist ->

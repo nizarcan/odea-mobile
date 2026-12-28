@@ -15,6 +15,7 @@ import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
+import io.github.nizarcan.odea.database.entity.AlbumEntity
 import io.github.nizarcan.odea.database.entity.ArtistEntity
 import io.github.nizarcan.odea.util.Logger
 import kotlin.time.Instant
@@ -26,7 +27,7 @@ data class LetterCount(
 
 @Dao
 interface ArtistDao {
-	@RawQuery
+	@RawQuery(observedEntities = [ArtistEntity::class, AlbumEntity::class])
 	fun getArtistsByQuery(query: RoomRawQuery): PagingSource<Int, ArtistEntity>
 
 	@RawQuery

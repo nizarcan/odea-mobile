@@ -76,7 +76,7 @@ fun LibraryScreen() {
 
 	val artistsViewModel = koinViewModel<ArtistListViewModel>(
 		key = "libraryArtists",
-		parameters = { parametersOf(DomainArtistListType.AlphabeticalByName) },
+		parameters = { parametersOf(DomainArtistListType.Recent) },
 		viewModelStoreOwner = accountSession
 	)
 	val artistsState by artistsViewModel.uiState.collectAsStateWithLifecycle()

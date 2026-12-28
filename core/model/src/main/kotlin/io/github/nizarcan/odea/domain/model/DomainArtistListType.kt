@@ -9,7 +9,9 @@ package io.github.nizarcan.odea.domain.model
 import androidx.compose.runtime.Immutable
 
 @Immutable
+// persisted by ordinal: append new entries at the end
 enum class DomainArtistListType {
 	AlphabeticalByName,
-	Random
+	Random,
+	Recent
 }

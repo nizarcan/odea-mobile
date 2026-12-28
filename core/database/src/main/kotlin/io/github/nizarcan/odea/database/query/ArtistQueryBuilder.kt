@@ -21,6 +21,7 @@ fun DomainArtistListType.toSqlQuery(
 	when (this) {
 		DomainArtistListType.AlphabeticalByName,
 		DomainArtistListType.Random,
+		DomainArtistListType.Recent,
 		-> {}
 	}
 
@@ -53,6 +54,9 @@ fun DomainArtistListType.toSqlQuery(
 	var orderBy = when (this) {
 		DomainArtistListType.AlphabeticalByName -> "${sqlLetterExpression("name")} ASC, name COLLATE NOCASE ASC"
 		DomainArtistListType.Random -> "RANDOM()"
+		DomainArtistListType.Recent ->
+			"(SELECT MAX(a.lastPlayedAt) FROM AlbumEntity a WHERE a.artistId = ArtistEntity.artistId) DESC, " +
+				"name COLLATE NOCASE ASC"
 	}
 
 	if (reversed && (this != DomainArtistListType.Random)) {
